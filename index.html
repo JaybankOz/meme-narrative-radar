@@ -15,7 +15,7 @@
     <h1>Meme Narrative Radar</h1>
     <p>Which meme narratives are hot today, which launchpads are printing, which bonding tokens are moving fastest, and what just rugged.</p>
     <p>Last updated: placeholder, not yet live</p>
-    <p>Solana only. Pump.fun and Launchlab, with LetsBonk shown as its own row.</p>
+    <p>Solana only. Pump.fun, Launchlab and LetsBonk only.</p>
 
     <div role="group" aria-label="Launchpad filter">
       <button type="button" data-launchpad="all" aria-pressed="true">All launchpads</button>
@@ -34,135 +34,142 @@
     <section id="narrative-board">
       <h2>Narrative Board</h2>
       <p>Which meme narratives are winning and losing today, grouped by narrative.</p>
-      <table class="table-wrapper">
-        <thead>
-          <tr>
-            <th scope="col">
-              Narrative
-              <div class="table-time-filter" role="group" aria-label="Narrative Board time filter">
-                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
-                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
-                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
-              </div>
-            </th>
-            <th scope="col">24h change</th>
-            <th scope="col">Dollar move (FDV)</th>
-            <th scope="col">Tokens</th>
-            <th scope="col">Top gainer</th>
-            <th scope="col">Top loser</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
+      <div class="board-controls" role="group" aria-label="Narrative Board time filter">
+        <span>Show change for:</span>
+        <button type="button" data-board="narrative-board" data-timeframe="1h" aria-pressed="false">1h</button>
+        <button type="button" data-board="narrative-board" data-timeframe="6h" aria-pressed="false">6h</button>
+        <button type="button" data-board="narrative-board" data-timeframe="24h" aria-pressed="true">24h</button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="name" aria-label="Sort by Narrative">Narrative <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-change-col="narrative-board"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="change" aria-label="Sort by Change">Change <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="dollar" aria-label="Sort by Dollar move (FDV)">Dollar move (FDV) <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="tokens" aria-label="Sort by Tokens">Tokens <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="top_gainer" aria-label="Sort by Top gainer">Top gainer <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="top_loser" aria-label="Sort by Top loser">Top loser <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </section>
 
     <section id="bonding-radar">
       <h2>Bonding Radar</h2>
       <p>Memecoins still on the bonding curve and going up fast, ranked by speed. Score uses price change, volume growth and bonding progress. Holder data is not used.</p>
-      <table class="table-wrapper">
-        <thead>
-          <tr>
-            <th scope="col">
-              Token
-              <div class="table-time-filter" role="group" aria-label="Bonding Radar time filter">
-                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
-                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
-                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
-              </div>
-            </th>
-            <th scope="col">Launchpad</th>
-            <th scope="col">Price</th>
-            <th scope="col">FDV</th>
-            <th scope="col">Liquidity</th>
-            <th scope="col">1h change</th>
-            <th scope="col">6h change</th>
-            <th scope="col">Volume 24h</th>
-            <th scope="col">Bonding progress</th>
-            <th scope="col">Age</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
+      <div class="board-controls" role="group" aria-label="Bonding Radar time filter">
+        <span>Rank by:</span>
+        <button type="button" data-board="bonding-radar" data-timeframe="1h" aria-pressed="false">1h</button>
+        <button type="button" data-board="bonding-radar" data-timeframe="6h" aria-pressed="false">6h</button>
+        <button type="button" data-board="bonding-radar" data-timeframe="24h" aria-pressed="true">24h</button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="token" aria-label="Sort by Token">Token <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="launchpad" aria-label="Sort by Launchpad">Launchpad <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="price" aria-label="Sort by Price">Price <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="fdv" aria-label="Sort by FDV">FDV <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="liquidity" aria-label="Sort by Liquidity">Liquidity <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-change-col="bonding-radar" data-timeframe="1h"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="change_1h" aria-label="Sort by 1h change">1h change <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-change-col="bonding-radar" data-timeframe="6h"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="change_6h" aria-label="Sort by 6h change">6h change <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-change-col="bonding-radar" data-timeframe="24h"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="change_24h" aria-label="Sort by 24h change">24h change <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="volume_24h" aria-label="Sort by Volume 24h">Volume 24h <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="bonding_progress" aria-label="Sort by Bonding progress">Bonding progress <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="age" aria-label="Sort by Age">Age <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </section>
 
     <section id="launchpad-league">
       <h2>Launchpad League</h2>
       <p>Which launchpad is outperforming today, in percent and in dollars. Values use FDV, because market cap is not available for Launchlab pools.</p>
-      <table class="table-wrapper">
-        <thead>
-          <tr>
-            <th scope="col">
-              Launchpad
-              <div class="table-time-filter" role="group" aria-label="Launchpad League time filter">
-                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
-                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
-                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
-              </div>
-            </th>
-            <th scope="col">24h change</th>
-            <th scope="col">FDV change</th>
-            <th scope="col">Tokens launched last 7 days</th>
-            <th scope="col">Top gainer</th>
-            <th scope="col">Top loser</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <p>Biggest loser launchpad in dollars today: Launchlab, -$980,000. Top losing token from that launchpad: PLACEHOLDERFALL, -58.3%.</p>
+      <div class="board-controls" role="group" aria-label="Launchpad League time filter">
+        <span>Show change for:</span>
+        <button type="button" data-board="launchpad-league" data-timeframe="1h" aria-pressed="false">1h</button>
+        <button type="button" data-board="launchpad-league" data-timeframe="6h" aria-pressed="false">6h</button>
+        <button type="button" data-board="launchpad-league" data-timeframe="24h" aria-pressed="true">24h</button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="label" aria-label="Sort by Launchpad">Launchpad <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-change-col="launchpad-league"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="change" aria-label="Sort by Change">Change <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="fdv_change" aria-label="Sort by FDV change">FDV change <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="tokens_7d" aria-label="Sort by Tokens launched last 7 days">Tokens launched last 7 days <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="top_gainer" aria-label="Sort by Top gainer">Top gainer <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="top_loser" aria-label="Sort by Top loser">Top loser <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="biggest-loser-line">Biggest loser launchpad in dollars today: Launchlab, -$980,000. Top losing token from that launchpad: PLACEHOLDERFALL, -58.3%.</p>
     </section>
 
     <section id="rug-board">
       <h2>Rug Board</h2>
       <p>Suspected rugs, ranked by how much was pulled. Labelled as suspected, not proven. Peaks use our snapshot history since first seen. Rows with under 1 hour of history show "new, not enough history."</p>
       <p>Rule: price down more than 90% in 24h, plus a sharp drop in liquidity.</p>
-      <table class="table-wrapper">
-        <thead>
-          <tr>
-            <th scope="col">
-              Token
-              <div class="table-time-filter" role="group" aria-label="Rug Board time filter">
-                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
-                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
-                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
-              </div>
-            </th>
-            <th scope="col">Launchpad</th>
-            <th scope="col">Price down 24h</th>
-            <th scope="col">Value destroyed (peak FDV minus current FDV)</th>
-            <th scope="col">Liquidity pulled (peak minus current liquidity)</th>
-            <th scope="col">Liquidity down</th>
-            <th scope="col">Risk</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
+      <div class="board-controls" role="group" aria-label="Rug Board time filter">
+        <span>Show price drop for:</span>
+        <button type="button" data-board="rug-board" data-timeframe="1h" aria-pressed="false">1h</button>
+        <button type="button" data-board="rug-board" data-timeframe="6h" aria-pressed="false">6h</button>
+        <button type="button" data-board="rug-board" data-timeframe="24h" aria-pressed="true">24h</button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" class="sort-btn" data-board="rug-board" data-sort="token" aria-label="Sort by Token">Token <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="rug-board" data-sort="launchpad" aria-label="Sort by Launchpad">Launchpad <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-change-col="rug-board"><button type="button" class="sort-btn" data-board="rug-board" data-sort="down" aria-label="Sort by Price down">Price down <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="rug-board" data-sort="value_destroyed" aria-label="Sort by Value destroyed">Value destroyed <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="rug-board" data-sort="liquidity_pulled" aria-label="Sort by Liquidity pulled">Liquidity pulled <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="rug-board" data-sort="liquidity_down" aria-label="Sort by Liquidity down">Liquidity down <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="rug-board" data-sort="risk" aria-label="Sort by Risk">Risk <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
       <p>Pools with reserve in USD of 0.0 are excluded from this board. Holder data is not used here, to add later.</p>
     </section>
 
     <section id="token-detail" hidden>
       <h2>Token Detail</h2>
       <p>Select a token from any board to see its detail here.</p>
-      <p>Token: placeholder</p>
-      <p>Narrative: placeholder</p>
-      <p>Launchpad: placeholder</p>
-      <table class="table-wrapper">
-        <thead>
-          <tr>
-            <th scope="col">Price</th>
-            <th scope="col">FDV</th>
-            <th scope="col">Liquidity</th>
-            <th scope="col">Security flags</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>$0.000000</td>
-            <td>$0</td>
-            <td>$0</td>
-            <td>Placeholder, no flags yet</td>
-          </tr>
-        </tbody>
-      </table>
+      <p id="detail-token">Token: placeholder</p>
+      <p id="detail-narrative">Narrative: placeholder</p>
+      <p id="detail-launchpad">Launchpad: placeholder</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Price</th>
+              <th scope="col">FDV</th>
+              <th scope="col">Liquidity</th>
+              <th scope="col">Security flags</th>
+            </tr>
+          </thead>
+          <tbody id="detail-body">
+            <tr>
+              <td>$0.000000</td>
+              <td>$0</td>
+              <td>$0</td>
+              <td>Placeholder, no flags yet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p>Price chart: placeholder, chart will load here in a later stage.</p>
       <p>Peaks use our snapshot history since first seen.</p>
     </section>
@@ -170,20 +177,20 @@
     <section id="daily-recap">
       <h2>Daily Recap</h2>
       <p>One snapshot for today, to copy and share.</p>
-      <ul>
+      <ul id="recap-list">
         <li>Winning narrative today: placeholder narrative, +0.0%</li>
         <li>Winning launchpad today: placeholder launchpad, +0.0%, +$0</li>
         <li>Biggest loser launchpad today: placeholder launchpad, -$0</li>
         <li>Fastest bonding token today: placeholder token, +0.0% in 1 hour</li>
         <li>Biggest suspected rug today: placeholder token, $0 value destroyed</li>
       </ul>
-      <button type="button">Copy daily recap</button>
+      <button type="button" id="copy-recap">Copy daily recap</button>
     </section>
   </main>
 
   <footer>
     <p>Data: CoinGecko API. Data shown on this page is attributed to CoinGecko.</p>
-    <p>Solana only. Pump.fun and Launchlab, with LetsBonk shown as its own row. Meteora DBC and Boop.fun are out of scope.</p>
+    <p>Solana only. Pump.fun, Launchlab and LetsBonk only. Meteora DBC and Boop.fun are out of scope.</p>
     <p>Peaks use our snapshot history since first seen. Holder data is not used yet, to add later.</p>
     <p>Meme Narrative Radar is an analytics tool. It is not financial advice and it does not tell you to buy or sell.</p>
   </footer>

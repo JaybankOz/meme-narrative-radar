@@ -1,48 +1,32 @@
-function formatMoney(value) {
-  if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) {
-    return "n/a";
-  }
+// format.js - small helpers only, no DOM work here.
+(() => {
+  const fmtUsd = (n) => {
+    if (n === null || n === undefined) return "$0";
+    const abs = Math.abs(n);
+    const sign = n < 0 ? "-" : "";
+    if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2).replace(/\.00$/, "")}M`;
+    if (abs >= 1_000) return `${sign}$${Math.round(abs).toLocaleString("en-US")}`;
+    return `${sign}$${abs.toFixed(2)}`;
+  };
 
-  const amount = Number(value);
-  const digits = amount === 0 ? 0 : Math.abs(amount) >= 100 ? 0 : Math.abs(amount) >= 1 ? 2 : 6;
+  const fmtSignedUsd = (n) => {
+    if (n === null || n === undefined) return "$0";
+    return `${n >= 0 ? "+" : "-"}${fmtUsd(Math.abs(n)).slice(1)}`;
+  };
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits
-  }).format(amount);
-}
+  const fmtPct = (n) => {
+    if (n === null || n === undefined) return "0.0%";
+    return `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
+  };
 
-function formatPercent(value, showSign = true) {
-  if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) {
-    return "n/a";
-  }
+  const fmtPrice = (n) => {
+    if (n === null || n === undefined) return "$0";
+    if (n < 0.001) return `$${n.toFixed(8)}`;
+    return `$${n.toFixed(4)}`;
+  };
 
-  const percent = Number(value);
-  const sign = showSign && percent > 0 ? "+" : "";
-  return `${sign}${percent.toFixed(1)}%`;
-}
+  const pctClass = (n) => (n >= 0 ? "gain" : "loss");
 
-function formatAge(minutes) {
-  if (minutes === null || minutes === undefined || minutes === "" || !Number.isFinite(Number(minutes))) {
-    return "n/a";
-  }
-
-  const totalMinutes = Math.max(0, Math.floor(Number(minutes)));
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const remainingMinutes = totalMinutes % 60;
-
-  if (days > 0) {
-    return remainingMinutes > 0
-      ? `${days}d ${hours}h ${remainingMinutes}m`
-      : hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-  }
-
-  if (hours > 0) {
-    return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
-  }
-
-  return `${totalMinutes}m`;
-}
+  window.MNR ??= {};
+  window.MNR.format = { fmtUsd, fmtSignedUsd, fmtPct, fmtPrice, pctClass };
+})();

@@ -1,117 +1,166 @@
-const timeframeMinutes = {
-  "1h": 60,
-  "6h": 360,
-  "24h": 1440
-};
+// app.js - state + clicks. This is what makes the buttons work.
+// Time buttons live in .board-controls above each table, not inside a <th>.
+// Token names are real <button class="token-btn"> elements that open Token Detail.
+// Every table header is a <button class="sort-btn"> that sorts that column.
 
-async function startApp() {
-  try {
-    const response = await fetch("data/sample.json");
-    if (!response.ok) {
-      throw new Error(`Sample data request failed with status ${response.status}.`);
-    }
+(() => {
+  // Same data as data/sample.json, embedded so the page works when
+  // opened directly from VS Code as a file, where fetch() is blocked.
+  const SAMPLE = {
+    narratives: [
+      { name: "Dog", change_1h: 2.1, change_6h: 6.4, change_24h: 12.4, dollar_1h: 720_000, dollar_6h: 2_100_000, dollar_24h: 4_200_000, tokens: 48, top_gainer: "FAKEDOG +86.2%", top_loser: "FAKEPUP -42.1%" },
+      { name: "Cat", change_1h: 1.2, change_6h: 3.8, change_24h: 8.1, dollar_1h: 280_000, dollar_6h: 940_000, dollar_24h: 1_850_000, tokens: 36, top_gainer: "FAKEKIT +54.3%", top_loser: "FAKEMEOW -28.7%" },
+      { name: "AI", change_1h: -1.4, change_6h: -3.1, change_24h: -6.3, dollar_1h: -420_000, dollar_6h: -1_100_000, dollar_24h: -2_100_000, tokens: 29, top_gainer: "FAKEBOT +21.5%", top_loser: "FAKEMIND -61.4%" },
+    ],
+    bonding: [
+      { token: "FAKEDOG", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000012, fdv: 12_400, liquidity: 9_800, change_1h: 80.2, change_6h: 210.5, change_24h: 340.0, volume_24h: 48_000, bonding_progress: 62, age: "35m", narrative: "Dog" },
+      { token: "FAKECAT", launchpad: "raydium-launchlab", launchpad_label: "Launchlab", price: 0.000008, fdv: 8_100, liquidity: 6_200, change_1h: 45.7, change_6h: 120.3, change_24h: 180.4, volume_24h: 21_500, bonding_progress: 41, age: "2h", narrative: "Cat" },
+      { token: "FAKEPUP", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000004, fdv: 4_200, liquidity: 3_100, change_1h: 22.1, change_6h: 68.9, change_24h: 95.2, volume_24h: 9_800, bonding_progress: 18, age: "1h", narrative: "Dog" },
+    ],
+    launchpads: [
+      { id: "pump-fun", label: "Pump.fun", change_1h: 2.4, change_6h: 5.1, change_24h: 9.8, fdv_change_1h: 1_500_000, fdv_change_6h: 3_200_000, fdv_change_24h: 6_400_000, tokens_7d: 1_240, top_gainer: "FAKEDOG +86.2%", top_loser: "FAKEPUP -42.1%" },
+      { id: "raydium-launchlab", label: "Launchlab", change_1h: -1.1, change_6h: -2.6, change_24h: -4.2, fdv_change_1h: -240_000, fdv_change_6h: -560_000, fdv_change_24h: -980_000, tokens_7d: 320, top_gainer: "FAKECAT +45.7%", top_loser: "FAKEFALL -58.3%" },
+      { id: "letsbonk-fun", label: "LetsBonk (letsbonk-fun)", change_1h: 0.8, change_6h: 1.9, change_24h: 3.1, fdv_change_1h: 110_000, fdv_change_6h: 260_000, fdv_change_24h: 420_000, tokens_7d: 180, top_gainer: "FAKEBONK +38.4%", top_loser: "FAKEDIP -31.2%" },
+    ],
+    rugs: [
+      { token: "FAKERUG", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000001, fdv: 800, liquidity: 1_200, down_1h: -42.0, down_6h: -81.5, down_24h: -96.2, value_destroyed: 420_000, liquidity_pulled: 85_000, liquidity_down: -91.4, risk: "Suspected rug, high risk", narrative: "Dog" },
+      { token: "FAKEFADE", launchpad: "letsbonk-fun", launchpad_label: "LetsBonk (letsbonk-fun)", price: 0.000002, fdv: 1_500, liquidity: 2_100, down_1h: -31.2, down_6h: -74.0, down_24h: -93.5, value_destroyed: 180_000, liquidity_pulled: 42_000, liquidity_down: -88.1, risk: "Suspected rug, high risk", narrative: "Cat" },
+    ],
+  };
 
-    const tokens = await response.json();
-    if (!Array.isArray(tokens)) {
-      throw new TypeError("Sample data must be an array.");
-    }
+  const state = {
+    launchpad: "all",
+    timeframes: { "narrative-board": "24h", "bonding-radar": "24h", "launchpad-league": "24h", "rug-board": "24h" },
+    sorts: {
+      "narrative-board": { key: "change", dir: "desc" },
+      "bonding-radar": { key: "change_24h", dir: "desc" },
+      "launchpad-league": { key: "change", dir: "desc" },
+      "rug-board": { key: "down", dir: "asc" },
+    },
+  };
 
-    const boardRenderers = {
-      "narrative-board": renderNarrativeBoard,
-      "bonding-radar": renderBondingRadar,
-      "launchpad-league": renderLaunchpadLeague,
-      "rug-board": renderRugBoard
-    };
-    const activeTimeframes = Object.fromEntries(
-      Object.keys(boardRenderers).map(boardId => [boardId, "24h"])
-    );
-    let activeLaunchpad = "all";
+  let data = SAMPLE;
 
-    function filteredTokensForBoard(boardId) {
-      const maxAge = timeframeMinutes[activeTimeframes[boardId]];
-      return tokens.filter(token =>
-        Number.isFinite(token.age_minutes) &&
-        token.age_minutes <= maxAge &&
-        (activeLaunchpad === "all" || token.launchpad === activeLaunchpad)
-      );
-    }
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => [...document.querySelectorAll(sel)];
 
-    function renderBoard(boardId) {
-      boardRenderers[boardId](filteredTokensForBoard(boardId));
-    }
+  const renderAll = () => {
+    $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"]);
+    $("#bonding-radar tbody").innerHTML = window.MNR.render.bonding(data, state.timeframes["bonding-radar"], state.launchpad, state.sorts["bonding-radar"]);
+    $("#launchpad-league tbody").innerHTML = window.MNR.render.launchpads(data, state.timeframes["launchpad-league"], state.sorts["launchpad-league"]);
+    $("#rug-board tbody").innerHTML = window.MNR.render.rugs(data, state.timeframes["rug-board"], state.launchpad, state.sorts["rug-board"]);
+    markActiveTimeColumns();
+    markSortArrows();
+  };
 
-    function renderBoards() {
-      Object.keys(boardRenderers).forEach(renderBoard);
-    }
-
-    document.querySelectorAll("[data-timeframe]").forEach(button => {
-      button.addEventListener("click", () => {
-        const section = button.closest("section");
-        if (!section || !Object.prototype.hasOwnProperty.call(activeTimeframes, section.id)) {
-          return;
-        }
-
-        activeTimeframes[section.id] = button.dataset.timeframe;
-        section.querySelectorAll("[data-timeframe]").forEach(option => {
-          option.setAttribute("aria-pressed", String(option === button));
-        });
-        renderBoard(section.id);
-      });
+  const markSortArrows = () => {
+    $$("button.sort-btn").forEach((btn) => {
+      const sort = state.sorts[btn.dataset.board];
+      if (sort?.key === btn.dataset.sort) btn.dataset.sortDir = sort.dir;
+      else delete btn.dataset.sortDir;
     });
+  };
 
-    document.querySelectorAll("[data-launchpad]").forEach(button => {
-      button.addEventListener("click", () => {
-        activeLaunchpad = button.dataset.launchpad;
-        document.querySelectorAll("[data-launchpad]").forEach(option => {
-          option.setAttribute("aria-pressed", String(option === button));
-        });
-        renderBoards();
-      });
+  const markActiveTimeColumns = () => {
+    $$("#bonding-radar th[data-change-col]").forEach((th) => {
+      th.classList.toggle("active-col", th.dataset.timeframe === state.timeframes["bonding-radar"]);
     });
+    // Do not rewrite header text here. The headers now contain sort
+    // buttons, and rewriting textContent would delete them. The
+    // timeframe is already shown in the board-controls above the table.
+  };
 
-    document.addEventListener("click", event => {
-      if (!(event.target instanceof Element)) {
-        return;
+  const setPressed = (groupSel, btn) => {
+    $$(groupSel).forEach((b) => b.setAttribute("aria-pressed", "false"));
+    btn.setAttribute("aria-pressed", "true");
+  };
+
+  const openTokenDetail = (name) => {
+    const t = [...data.bonding, ...data.rugs].find((x) => x.token === name);
+    const detail = $("#token-detail");
+    detail.hidden = false;
+    if (!t) {
+      $("#detail-token").textContent = `Token: ${name} (not in fake data)`;
+      detail.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    $("#detail-token").textContent = `Token: ${t.token}`;
+    $("#detail-narrative").textContent = `Narrative: ${t.narrative ?? "placeholder"}`;
+    $("#detail-launchpad").textContent = `Launchpad: ${t.launchpad_label}`;
+    $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(t.price)}</td><td>` +
+      `${window.MNR.format.fmtUsd(t.fdv)}</td><td>${window.MNR.format.fmtUsd(t.liquidity)}</td>` +
+      `<td>Placeholder, no flags yet</td></tr>`;
+    detail.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const NUMERIC_SORTS = new Set([
+    "change", "dollar", "tokens", "price", "fdv", "liquidity",
+    "change_1h", "change_6h", "change_24h", "volume_24h", "bonding_progress", "age",
+    "fdv_change", "tokens_7d", "top_gainer", "top_loser",
+    "value_destroyed", "liquidity_pulled", "liquidity_down",
+  ]);
+
+  document.addEventListener("click", (e) => {
+    const sortBtn = e.target.closest("button.sort-btn");
+    if (sortBtn) {
+      const { board, sort: key } = sortBtn.dataset;
+      const current = state.sorts[board];
+      if (current?.key === key) {
+        current.dir = current.dir === "asc" ? "desc" : "asc";
+      } else {
+        state.sorts[board] = {
+          key,
+          dir: board === "rug-board" && key === "down" ? "asc" : NUMERIC_SORTS.has(key) ? "desc" : "asc",
+        };
       }
+      renderAll();
+      return;
+    }
 
-      const button = event.target.closest("button[data-token-id]");
-      if (!button) {
-        return;
-      }
+    const timeBtn = e.target.closest("button[data-board][data-timeframe]");
+    if (timeBtn) {
+      const board = timeBtn.dataset.board;
+      state.timeframes[board] = timeBtn.dataset.timeframe;
+      // Keep the table sorted by the timeframe you just picked.
+      state.sorts[board] = board === "bonding-radar"
+        ? { key: `change_${state.timeframes[board]}`, dir: "desc" }
+        : board === "rug-board"
+          ? { key: "down", dir: "asc" }
+          : { key: "change", dir: "desc" };
+      setPressed(`button[data-board="${board}"]`, timeBtn);
+      renderAll();
+      return;
+    }
 
-      const token = tokens.find(item => item.id === button.dataset.tokenId);
-      if (!token) {
-        return;
-      }
+    const lpBtn = e.target.closest("button[data-launchpad]");
+    if (lpBtn) {
+      state.launchpad = lpBtn.dataset.launchpad;
+      setPressed("button[data-launchpad]", lpBtn);
+      renderAll();
+      return;
+    }
 
-      const detail = document.querySelector("#token-detail");
-      const paragraphs = detail.querySelectorAll(":scope > p");
-      const cells = detail.querySelectorAll("table tbody td");
+    const tokenBtn = e.target.closest("button.token-btn");
+    if (tokenBtn) {
+      openTokenDetail(tokenBtn.dataset.token);
+      return;
+    }
 
-      paragraphs[0].textContent = `Fake sample data for ${token.name}.`;
-      paragraphs[1].textContent = `Token: ${token.name}`;
-      paragraphs[2].textContent = `Narrative: ${token.narrative}`;
-      paragraphs[3].textContent = `Launchpad: ${token.launchpad}`;
-      paragraphs[4].textContent = "Price chart: unavailable in sample data.";
-      cells[0].textContent = formatMoney(token.price_usd);
-      cells[1].textContent = formatMoney(token.fdv_usd);
-      cells[2].textContent = formatMoney(token.liquidity_usd);
-      cells[3].textContent = Array.isArray(token.security_flags) && token.security_flags.length > 0
-        ? token.security_flags.join(", ")
-        : "No sample flags provided";
-      detail.hidden = false;
-    });
+    const copyBtn = e.target.closest("#copy-recap");
+    if (copyBtn) {
+      const text = $$("#recap-list li").map((li) => li.textContent).join("\n");
+      navigator.clipboard?.writeText(text).catch(() => {});
+      copyBtn.textContent = "Copied";
+      setTimeout(() => { copyBtn.textContent = "Copy daily recap"; }, 1500);
+    }
+  });
 
-    renderBoards();
-  } catch (error) {
-    const header = document.querySelector("header");
-    const note = document.createElement("p");
-    note.setAttribute("role", "alert");
-    note.textContent = error instanceof Error
-      ? `Sample data could not be loaded: ${error.message}`
-      : "Sample data could not be loaded. Check the local server and reload.";
-    header.append(note);
+  // Try the real sample file when served over http, fall back to embedded data on file://
+  renderAll();
+  if (window.location.protocol !== "file:") {
+    fetch("data/sample.json")
+      .then((r) => r.json())
+      .then((json) => { data = json; renderAll(); })
+      .catch(() => { /* keep embedded SAMPLE */ });
   }
-}
-
-startApp();
+})();
