@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meme Narrative Radar</title>
+  <meta name="description" content="Meme Narrative Radar shows which Solana meme narratives are hot today, which launchpads are printing and which are bleeding, which bonding tokens are moving fastest, and which memes just rugged and by how much.">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/format.js" defer></script>
+  <script src="js/render.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Meme Narrative Radar</h1>
+    <p>Which meme narratives are hot today, which launchpads are printing, which bonding tokens are moving fastest, and what just rugged.</p>
+    <p>Last updated: placeholder, not yet live</p>
+    <p>Solana only. Pump.fun and Launchlab, with LetsBonk shown as its own row.</p>
+
+    <div role="group" aria-label="Launchpad filter">
+      <button type="button" data-launchpad="all" aria-pressed="true">All launchpads</button>
+      <button type="button" data-launchpad="pump-fun" aria-pressed="false">Pump.fun</button>
+      <button type="button" data-launchpad="raydium-launchlab" aria-pressed="false">Launchlab</button>
+      <button type="button" data-launchpad="letsbonk-fun" aria-pressed="false">LetsBonk</button>
+    </div>
+
+    <label class="theme-toggle">
+      <input id="theme-toggle" type="checkbox" role="switch">
+      <span>Dark mode</span>
+    </label>
+  </header>
+
+  <main>
+    <section id="narrative-board">
+      <h2>Narrative Board</h2>
+      <p>Which meme narratives are winning and losing today, grouped by narrative.</p>
+      <table class="table-wrapper">
+        <thead>
+          <tr>
+            <th scope="col">
+              Narrative
+              <div class="table-time-filter" role="group" aria-label="Narrative Board time filter">
+                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
+                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
+                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
+              </div>
+            </th>
+            <th scope="col">24h change</th>
+            <th scope="col">Dollar move (FDV)</th>
+            <th scope="col">Tokens</th>
+            <th scope="col">Top gainer</th>
+            <th scope="col">Top loser</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="bonding-radar">
+      <h2>Bonding Radar</h2>
+      <p>Memecoins still on the bonding curve and going up fast, ranked by speed. Score uses price change, volume growth and bonding progress. Holder data is not used.</p>
+      <table class="table-wrapper">
+        <thead>
+          <tr>
+            <th scope="col">
+              Token
+              <div class="table-time-filter" role="group" aria-label="Bonding Radar time filter">
+                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
+                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
+                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
+              </div>
+            </th>
+            <th scope="col">Launchpad</th>
+            <th scope="col">Price</th>
+            <th scope="col">FDV</th>
+            <th scope="col">Liquidity</th>
+            <th scope="col">1h change</th>
+            <th scope="col">6h change</th>
+            <th scope="col">Volume 24h</th>
+            <th scope="col">Bonding progress</th>
+            <th scope="col">Age</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="launchpad-league">
+      <h2>Launchpad League</h2>
+      <p>Which launchpad is outperforming today, in percent and in dollars. Values use FDV, because market cap is not available for Launchlab pools.</p>
+      <table class="table-wrapper">
+        <thead>
+          <tr>
+            <th scope="col">
+              Launchpad
+              <div class="table-time-filter" role="group" aria-label="Launchpad League time filter">
+                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
+                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
+                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
+              </div>
+            </th>
+            <th scope="col">24h change</th>
+            <th scope="col">FDV change</th>
+            <th scope="col">Tokens launched last 7 days</th>
+            <th scope="col">Top gainer</th>
+            <th scope="col">Top loser</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p>Biggest loser launchpad in dollars today: Launchlab, -$980,000. Top losing token from that launchpad: PLACEHOLDERFALL, -58.3%.</p>
+    </section>
+
+    <section id="rug-board">
+      <h2>Rug Board</h2>
+      <p>Suspected rugs, ranked by how much was pulled. Labelled as suspected, not proven. Peaks use our snapshot history since first seen. Rows with under 1 hour of history show "new, not enough history."</p>
+      <p>Rule: price down more than 90% in 24h, plus a sharp drop in liquidity.</p>
+      <table class="table-wrapper">
+        <thead>
+          <tr>
+            <th scope="col">
+              Token
+              <div class="table-time-filter" role="group" aria-label="Rug Board time filter">
+                <button type="button" data-timeframe="1h" aria-label="1 hour" aria-pressed="false">1h</button>
+                <button type="button" data-timeframe="6h" aria-label="6 hours" aria-pressed="false">6h</button>
+                <button type="button" data-timeframe="24h" aria-label="24 hours" aria-pressed="true">24h</button>
+              </div>
+            </th>
+            <th scope="col">Launchpad</th>
+            <th scope="col">Price down 24h</th>
+            <th scope="col">Value destroyed (peak FDV minus current FDV)</th>
+            <th scope="col">Liquidity pulled (peak minus current liquidity)</th>
+            <th scope="col">Liquidity down</th>
+            <th scope="col">Risk</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p>Pools with reserve in USD of 0.0 are excluded from this board. Holder data is not used here, to add later.</p>
+    </section>
+
+    <section id="token-detail" hidden>
+      <h2>Token Detail</h2>
+      <p>Select a token from any board to see its detail here.</p>
+      <p>Token: placeholder</p>
+      <p>Narrative: placeholder</p>
+      <p>Launchpad: placeholder</p>
+      <table class="table-wrapper">
+        <thead>
+          <tr>
+            <th scope="col">Price</th>
+            <th scope="col">FDV</th>
+            <th scope="col">Liquidity</th>
+            <th scope="col">Security flags</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>$0.000000</td>
+            <td>$0</td>
+            <td>$0</td>
+            <td>Placeholder, no flags yet</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Price chart: placeholder, chart will load here in a later stage.</p>
+      <p>Peaks use our snapshot history since first seen.</p>
+    </section>
+
+    <section id="daily-recap">
+      <h2>Daily Recap</h2>
+      <p>One snapshot for today, to copy and share.</p>
+      <ul>
+        <li>Winning narrative today: placeholder narrative, +0.0%</li>
+        <li>Winning launchpad today: placeholder launchpad, +0.0%, +$0</li>
+        <li>Biggest loser launchpad today: placeholder launchpad, -$0</li>
+        <li>Fastest bonding token today: placeholder token, +0.0% in 1 hour</li>
+        <li>Biggest suspected rug today: placeholder token, $0 value destroyed</li>
+      </ul>
+      <button type="button">Copy daily recap</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>Data: CoinGecko API. Data shown on this page is attributed to CoinGecko.</p>
+    <p>Solana only. Pump.fun and Launchlab, with LetsBonk shown as its own row. Meteora DBC and Boop.fun are out of scope.</p>
+    <p>Peaks use our snapshot history since first seen. Holder data is not used yet, to add later.</p>
+    <p>Meme Narrative Radar is an analytics tool. It is not financial advice and it does not tell you to buy or sell.</p>
+  </footer>
+</body>
+</html>

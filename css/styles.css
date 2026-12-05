@@ -1,0 +1,288 @@
+/* 1. Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  --page: #f5f6f7;
+  --surface: #ffffff;
+  --surface-muted: #eef0f2;
+  --text: #20252b;
+  --muted: #59636e;
+  --border: #d7dce1;
+  --gain: #176b3a;
+  --loss: #a52b2b;
+  --risk-bg: #fff2d6;
+  --risk-text: #704b00;
+  --content-width: 76rem;
+}
+
+:root:has(#theme-toggle:checked) {
+  color-scheme: dark;
+  --page: #11161b;
+  --surface: #1c232b;
+  --surface-muted: #28323c;
+  --text: #edf2f7;
+  --muted: #b0bbc7;
+  --border: #3d4956;
+  --gain: #66d991;
+  --loss: #ff8787;
+  --risk-bg: #453916;
+  --risk-text: #ffda7a;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  text-align: center;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+}
+
+/* 2. Layout */
+header,
+main,
+footer {
+  width: min(100% - 2rem, var(--content-width));
+  margin-inline: auto;
+}
+
+header {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 2rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+main {
+  display: grid;
+  gap: 1.25rem;
+  padding-block: 1.5rem;
+}
+
+footer {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 1.25rem 2rem;
+  border-top: 1px solid var(--border);
+}
+
+header [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.theme-toggle input {
+  position: relative;
+  width: 2.75rem;
+  height: 1.55rem;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+
+.theme-toggle input::before {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+}
+
+.theme-toggle input:checked::before {
+  transform: translateX(1.2rem);
+  background: var(--text);
+}
+
+.theme-toggle input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* 3. Tables and cards */
+section {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+section > * + * {
+  margin-top: 0.75rem;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  line-height: 1.2;
+  text-align: center;
+}
+
+h2 {
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+
+header p,
+section > p,
+footer {
+  color: var(--muted);
+}
+
+button {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+table.table-wrapper {
+  display: block;
+  width: 100%;
+  min-height: 9rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+}
+
+.table-wrapper > thead,
+.table-wrapper > tbody {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+}
+
+th,
+td {
+  padding: 0.7rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+ul {
+  padding-inline-start: 0;
+  list-style-position: inside;
+}
+
+th {
+  background: var(--surface-muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.table-time-filter {
+  display: flex;
+  justify-content: center;
+  gap: 0.2rem;
+  margin-top: 0.35rem;
+}
+
+.table-time-filter button {
+  min-height: 2rem;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 4. States */
+.gain {
+  color: var(--gain);
+  font-weight: 650;
+}
+
+.loss {
+  color: var(--loss);
+  font-weight: 650;
+}
+
+.high-risk {
+  color: var(--risk-text);
+  background: var(--risk-bg);
+  font-weight: 700;
+}
+
+.inferred-label {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+/* 5. Responsive */
+@media (max-width: 40rem) {
+  header,
+  main,
+  footer {
+    width: min(100% - 1.5rem, var(--content-width));
+  }
+
+  header {
+    padding-block: 1.5rem 1rem;
+  }
+
+  main {
+    gap: 1rem;
+    padding-block: 1rem;
+  }
+
+  section {
+    padding: 1rem;
+  }
+
+  table.table-wrapper {
+    min-height: 8rem;
+  }
+
+  th,
+  td {
+    padding: 0.6rem;
+  }
+}
+
+@media (hover: hover) {
+  button:hover {
+    background: var(--surface-muted);
+  }
+
+  tbody tr:hover {
+    background: var(--surface-muted);
+  }
+}
