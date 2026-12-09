@@ -13,7 +13,10 @@ const pool = (over) => ({
 
 const pools = [
   pool({ tokenAddress: "DogMintAddress11111111111111111111111111", tokenName: "Dogecoin", tokenSymbol: "DOGE", fdvUsd: 60_000, change1h: 80, change24h: 100, poolAddress: "addr1" }),
-  pool({ tokenAddress: "RugMintAddress22222222222222222222222222", tokenName: "Rug Dog", tokenSymbol: "RUGDOG", fdvUsd: 1_000, change1h: -40, change24h: -96, poolAddress: "addr3" }),
+  // RUGDOG is a loser, not a rug here: -40% 1h / -50% 24h is above
+  // the -90% dead line, so it stays an eligible top loser. A dead
+  // token (-96% 24h) would be excluded from top losers instead.
+  pool({ tokenAddress: "RugMintAddress22222222222222222222222222", tokenName: "Rug Dog", tokenSymbol: "RUGDOG", fdvUsd: 1_000, change1h: -40, change24h: -50, poolAddress: "addr3" }),
 ];
 
 let failures = 0;
@@ -30,6 +33,13 @@ check("Dog top gainer pool addr1", dog.top_gainer_pool === "addr1");
 check("Dog top gainer image passes through", dog.top_gainer_image === "https://example.invalid/img.png");
 check("Dog top loser address is the RUGDOG mint", dog.top_loser_address === "RugMintAddress22222222222222222222222222");
 check("Dog top loser token RUGDOG", dog.top_loser_token === "RUGDOG");
+// A dead token (-99% 1h) is never a top loser: it belongs on Rug
+// Board, not in the Narrative top losers, even though its CA is real.
+const deadBoard = buildNarrativeBoard([
+  ...pools,
+  pool({ tokenAddress: "DeadMintAddress33333333333333333333333333", tokenName: "Dead Dog", tokenSymbol: "DEAD", fdvUsd: 1_000, change1h: -99, change24h: -99, poolAddress: "addr9" }),
+]).find((n) => n.name === "Dog");
+check("Dead token (-99% 1h) is never a top loser", !deadBoard.top_losers.some((t) => t.tokenAddress === "DeadMintAddress33333333333333333333333333") && deadBoard.top_loser.startsWith("RUGDOG"));
 
 const { rows } = buildLaunchpadLeague(pools, now);
 const pump = rows.find((r) => r.id === "pump-fun");

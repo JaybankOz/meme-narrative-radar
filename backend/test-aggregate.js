@@ -48,7 +48,11 @@ check("Dog narrative change24h ~-57.4%", approx(dog.change_24h, -57.4, 0.5));
 check("Dog narrative dollar24h ~-89000", approx(dog.dollar_24h, -89_000, 5));
 check("Dog narrative tokens 3 (DOGE, RUGDOG, DOWNDOG)", dog.tokens === 3);
 check("Dog top gainer DOGE", dog.top_gainer.startsWith("DOGE"));
-check("Dog top loser RUGDOG -96%", dog.top_loser.startsWith("RUGDOG"));
+// RUGDOG (-96% 24h) and DOWNDOG (-95% 24h) are both dead, so neither
+// may be a top loser any more: they belong on the Rug Board, not here.
+// DOGE is the only non-dead Dog token, so there is no loser left.
+check("Dog top loser is an em dash, not a dead rug token", dog.top_loser === "\u2014" && dog.top_losers.length === 0);
+check("Dog top losers never include RUGDOG or DOWNDOG", !dog.top_losers.some((t) => t.token === "RUGDOG" || t.token === "DOWNDOG"));
 
 
 // Narrative Board per launchpad: each list is recomputed from that
@@ -184,8 +188,12 @@ const sahPools = [
 const sahOther = buildNarrativeBoard(sahPools).find((n) => n.name === "Other");
 check("SAH dedupe: Other has 2 distinct tokens, not 3 pools", sahOther.tokens === 2);
 check("SAH dedupe: top gainer is NORM +10%, not SAH +4,196,841%", sahOther.top_gainer.startsWith("NORM") && !sahOther.top_gainer.includes("4,196,841"));
-check("SAH dedupe: SAH is the top loser at -99% 1h", sahOther.top_loser.startsWith("SAH") && sahOther.top_loser.includes("-99.0%"));
-check("SAH dedupe: SAH appears in top_losers only, never in top_gainers", sahOther.top_gainers.every((g) => g.tokenAddress !== "sah1") && sahOther.top_losers.some((l) => l.tokenAddress === "sah1"));
+// SAH's representative pool is -99% in 1h, so SAH is dead: it must
+// NOT be a top loser either, even though it was before the dead-token
+// exclusion. It belongs on the Rug Board (checked below), and the
+// Other board has no non-dead loser left.
+check("SAH dedupe: dead SAH (-99% 1h) is not a top loser", !sahOther.top_losers.some((l) => l.tokenAddress === "sah1") && sahOther.top_loser === "\u2014" && sahOther.top_losers.length === 0);
+check("SAH dedupe: dead SAH is in Rug Board, not in top losers", buildRugBoard(sahPools, null, now).some((r) => r.tokenAddress === "sah1"));
 check("SAH dedupe: Other dollar_24h is finite and under $1,000,000", Number.isFinite(sahOther.dollar_24h) && Math.abs(sahOther.dollar_24h) < 1_000_000);
 
 // WEIRDCAT in two Cat pools: +81.1% 1h on a $1,000-liquidity pool and
@@ -238,6 +246,53 @@ check("Top 3: losers are sorted by 1h change ascending", fiveDog.top_losers.map(
 // Launchpad League also gets top 3 from the same deduped list.
 const fiveLeague = buildLaunchpadLeague(fivePools, now).rows.find((r) => r.id === "pump-fun");
 check("Launchpad top 3: 3 gainers, 2 losers, no overlap", fiveLeague.top_gainers.length === 3 && fiveLeague.top_losers.length === 2 && fiveLeague.top_gainers.every((g) => !fiveLeague.top_losers.some((l) => l.tokenAddress === g.tokenAddress)));
+
+
+// --- Dead tokens are never top losers (Narrative / Launchpad) ---
+// A token dumped below -90% is pushed to Rug Board, and the same
+// logic must work on the Narrative Board, not just Bonding Radar:
+// the user was seeing a Rug Board token still showing as top loser.
+// DEAD (-99% 1h) must never be a top loser; LOSER (-50% 1h) and
+// LOSER2 (-40% 1h) are the losers instead. Dead tokens still count
+// in `tokens` and in Change / Dollar (they are part of the day).
+const deadTopPools = [
+  pool({ tokenAddress: "dtDead", poolAddress: "addrDtDead", tokenName: "Dead Dog", tokenSymbol: "DEAD", fdvUsd: 50_000, reserveUsd: 1_000, change1h: -99, change6h: -50, change24h: -50, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "dtLose", poolAddress: "addrDtLose", tokenName: "Lose Dog", tokenSymbol: "LOSER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -50, change6h: -20, change24h: -50, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "dtLose2", poolAddress: "addrDtLose2", tokenName: "Lose Two Dog", tokenSymbol: "LOSER2", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -40, change6h: -20, change24h: -40, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "dtGain", poolAddress: "addrDtGain", tokenName: "Gain Dog", tokenSymbol: "GAINER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 20, change6h: 10, change24h: 20, createdAt: new Date(now - h).toISOString() }),
+];
+const deadTopDog = buildNarrativeBoard(deadTopPools).find((n) => n.name === "Dog");
+check("Dead top loser: top losers are LOSER and LOSER2 only", deadTopDog.top_losers.map((t) => t.token).join(",") === "LOSER,LOSER2");
+check("Dead top loser: DEAD (-99% 1h) is never a top loser", !deadTopDog.top_losers.some((t) => t.tokenAddress === "dtDead") && !deadTopDog.top_gainers.some((t) => t.tokenAddress === "dtDead"));
+check("Dead top loser: DEAD is still in Rug Board", buildRugBoard(deadTopPools, null, now).some((r) => r.tokenAddress === "dtDead"));
+check("Dead top loser: dead token still counts in tokens and Change", deadTopDog.tokens === 4 && Number.isFinite(deadTopDog.change_24h));
+const deadTopLeague = buildLaunchpadLeague(deadTopPools, now).rows.find((r) => r.id === "pump-fun");
+check("Launchpad dead top loser: DEAD is never a top loser there either", !deadTopLeague.top_losers.some((t) => t.tokenAddress === "dtDead") && deadTopLeague.top_losers.map((t) => t.token).join(",") === "LOSER,LOSER2");
+// All tokens dead: no gainers, no losers, top_loser is an em dash.
+const allDeadPools = [
+  pool({ tokenAddress: "ad1", poolAddress: "addrAd1", tokenName: "All Dead Dog One", tokenSymbol: "ALLDEAD1", fdvUsd: 50_000, reserveUsd: 1_000, change1h: -99, change6h: -99, change24h: -99, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "ad2", poolAddress: "addrAd2", tokenName: "All Dead Dog Two", tokenSymbol: "ALLDEAD2", fdvUsd: 50_000, reserveUsd: 1_000, change1h: -95, change6h: -95, change24h: -95, createdAt: new Date(now - h).toISOString() }),
+];
+const allDeadDog = buildNarrativeBoard(allDeadPools).find((n) => n.name === "Dog");
+check("All-dead narrative: top_losers is empty and top_loser is an em dash", allDeadDog.top_losers.length === 0 && allDeadDog.top_loser === "\u2014");
+check("All-dead narrative: top_gainers is empty and top_gainer is none", allDeadDog.top_gainers.length === 0 && allDeadDog.top_gainer === "none");
+check("All-dead narrative: tokens still counts the dead tokens", allDeadDog.tokens === 2);
+
+// --- Ambiguous symbols: two different mints, same symbol ---
+// Live: TRUMP GPtR… (+0.0% 1h) vs TRUMP 6p6x… (-1.2% 1h), NEURALESE
+// 92rC… vs BCet…, TPC 9VGK… vs 2kMG…. They are different tokens and
+// must not look identical in the top lists: the duplicated symbol
+// gets a short-CA suffix (first 4 chars of its real mint).
+const ambPools = [
+  pool({ tokenAddress: "GPtR11111111111111111111111111111111", poolAddress: "addrAmb1", tokenName: "Trump Dog", tokenSymbol: "TRUMP", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "6p6x22222222222222222222222222222222", poolAddress: "addrAmb2", tokenName: "Official Trump Dog", tokenSymbol: "TRUMP", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -1.2, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "ambGain1", poolAddress: "addrAmb3", tokenName: "Gain Dog", tokenSymbol: "GAINER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 10, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+];
+const ambDog = buildNarrativeBoard(ambPools).find((n) => n.name === "Dog");
+check("Ambiguous TRUMP gainers/losers carry different short-CA suffixes", ambDog.top_gainers.some((g) => g.label.includes("· GPtR")) && ambDog.top_losers.some((l) => l.label.includes("· 6p6x")));
+check("Ambiguous TRUMP entries keep different tokenAddresses", ambDog.top_gainers.find((g) => g.token === "TRUMP")?.tokenAddress !== ambDog.top_losers.find((l) => l.token === "TRUMP")?.tokenAddress);
+check("Ambiguous TRUMP entries carry their tokenName", ambDog.top_losers.find((l) => l.token === "TRUMP")?.tokenName === "Official Trump Dog");
+check("Non-duplicated GAINER gets no short-CA suffix", !ambDog.top_gainers.find((g) => g.token === "GAINER")?.label.includes("·"));
 
 
 console.log(`Stage 7 test: ${failures} failures.`);

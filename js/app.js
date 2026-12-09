@@ -250,15 +250,16 @@
       for (const entry of tops) {
         if (!entry.tokenAddress) continue;
         if (entry.tokenAddress.toUpperCase() === needle || String(entry.token).toUpperCase() === needle) {
-          rows.push({ token: entry.token, tokenName: entry.token, tokenAddress: entry.tokenAddress, poolAddress: entry.poolAddress, imageUrl: entry.imageUrl, narrative: n.name, launchpad: "none yet", launchpad_label: "none yet" });
+          rows.push({ token: entry.token, tokenName: entry.tokenName || entry.token, tokenAddress: entry.tokenAddress, poolAddress: entry.poolAddress, imageUrl: entry.imageUrl, narrative: n.name, launchpad: "none yet", launchpad_label: "none yet" });
         }
       }
       for (const kind of ["gainer", "loser"]) {
         const addr = kind === "gainer" ? n.top_gainer_address : n.top_loser_address;
         const token = kind === "gainer" ? n.top_gainer_token : n.top_loser_token;
+        const tokenName = kind === "gainer" ? n.top_gainer_token_name : n.top_loser_token_name;
         if (!addr) continue;
         if (addr.toUpperCase() === needle || String(token).toUpperCase() === needle) {
-          rows.push({ token, tokenName: token, tokenAddress: addr, poolAddress: kind === "gainer" ? n.top_gainer_pool : n.top_loser_pool, imageUrl: kind === "gainer" ? n.top_gainer_image : n.top_loser_image, narrative: n.name, launchpad: "none yet", launchpad_label: "none yet" });
+          rows.push({ token, tokenName: tokenName || token, tokenAddress: addr, poolAddress: kind === "gainer" ? n.top_gainer_pool : n.top_loser_pool, imageUrl: kind === "gainer" ? n.top_gainer_image : n.top_loser_image, narrative: n.name, launchpad: "none yet", launchpad_label: "none yet" });
         }
       }
     }
@@ -270,15 +271,16 @@
       for (const entry of tops) {
         if (!entry.tokenAddress) continue;
         if (entry.tokenAddress.toUpperCase() === needle || String(entry.token).toUpperCase() === needle) {
-          rows.push({ token: entry.token, tokenName: entry.token, tokenAddress: entry.tokenAddress, poolAddress: entry.poolAddress, imageUrl: entry.imageUrl, narrative: "none yet", launchpad: r.id, launchpad_label: r.label });
+          rows.push({ token: entry.token, tokenName: entry.tokenName || entry.token, tokenAddress: entry.tokenAddress, poolAddress: entry.poolAddress, imageUrl: entry.imageUrl, narrative: "none yet", launchpad: r.id, launchpad_label: r.label });
         }
       }
       for (const kind of ["gainer", "loser"]) {
         const addr = kind === "gainer" ? r.top_gainer_address : r.top_loser_address;
         const token = kind === "gainer" ? r.top_gainer_token : r.top_loser_token;
+        const tokenName = kind === "gainer" ? r.top_gainer_token_name : r.top_loser_token_name;
         if (!addr) continue;
         if (addr.toUpperCase() === needle || String(token).toUpperCase() === needle) {
-          rows.push({ token, tokenName: token, tokenAddress: addr, poolAddress: kind === "gainer" ? r.top_gainer_pool : r.top_loser_pool, imageUrl: kind === "gainer" ? r.top_gainer_image : r.top_loser_image, narrative: "none yet", launchpad: r.id, launchpad_label: r.label });
+          rows.push({ token, tokenName: tokenName || token, tokenAddress: addr, poolAddress: kind === "gainer" ? r.top_gainer_pool : r.top_loser_pool, imageUrl: kind === "gainer" ? r.top_gainer_image : r.top_loser_image, narrative: "none yet", launchpad: r.id, launchpad_label: r.label });
         }
       }
     }

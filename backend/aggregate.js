@@ -99,9 +99,15 @@ const fmtTop1h = (pool, change) => `${fmtTop(pool, change)} (1h)`;
 // Top-token proof: the display string plus the real Solana mint (CA)
 // from CoinGecko, so the frontend can make it clickable and show the CA.
 // Never invented: every address comes from pool.tokenAddress.
+// tokenName is carried too: two different tokens can share a symbol
+// (live: two TRUMP mints, two NEURALESE mints, two TPC mints), so the
+// symbol alone does not identify a token.
 const topInfo = (pool, change) => ({
   label: pool ? fmtTop1h(pool, change) : "none",
   token: pool ? (pool.tokenSymbol || pool.token) : "",
+  tokenName: pool ? (pool.tokenName ?? "") : "",
+  shortAddress: pool?.tokenAddress ? pool.tokenAddress.slice(0, 4) : "",
+  ambiguous: false,
   tokenAddress: pool ? (pool.tokenAddress ?? "") : "",
   poolAddress: pool ? (pool.poolAddress ?? "") : "",
   imageUrl: pool ? (pool.imageUrl ?? "") : "",
@@ -110,6 +116,14 @@ const topInfo = (pool, change) => ({
 
 // Top 3 gainers and top 3 losers, from deduplicated tokens sorted by
 // 1h change. Outlier 1h moves (unreliable1h) are skipped for ranking.
+// Dead tokens are skipped too: a token down 90% or more on any
+// timeframe is a rug, not a top loser. It belongs on the Rug Board,
+// and it must never show as a Narrative / Launchpad top loser (or
+// gainer) as well. The narrative Change / Dollar move still includes
+// dead tokens (they are part of the narrative's day), capped so one
+// bad pool cannot skew the total; only the top-3 ranking excludes them.
+// If fewer than 3 non-dead losers remain, show only those, never
+// backfill with a dead token. If none remain, losers is [].
 // Each token appears at most once across both lists: a token in both
 // the top 3 and the bottom 3 (only possible when a narrative has
 // fewer than 6 distinct tokens) is kept only on the side where its
@@ -117,8 +131,14 @@ const topInfo = (pool, change) => ({
 // its change is >= 0, otherwise on the loser side. So with 5 tokens
 // the lists are 3 gainers + 2 losers, with 2 tokens 1 + 1, and with
 // 1 token 1 gainer and no loser (top_loser "—").
+// Ambiguous symbols: two different mints can share a symbol (live:
+// TRUMP GPtR… vs TRUMP 6p6x…, NEURALESE 92rC… vs BCet…, TPC 9VGK…
+// vs 2kMG…). When a symbol appears more than once across the two
+// lists, each entry's label gets a short-CA suffix (first 4 chars of
+// its real mint), so the two tokens do not look identical. Different
+// addresses are never merged.
 const selectTop3 = (pools) => {
-  const eligible = [...(pools ?? [])].filter((p) => !p.unreliable1h).sort((a, b) => b.change1h - a.change1h);
+  const eligible = [...(pools ?? [])].filter((p) => !p.unreliable1h && !isDead(p)).sort((a, b) => b.change1h - a.change1h);
   const n = eligible.length;
   const gainers = [];
   const losers = [];
@@ -133,26 +153,45 @@ const selectTop3 = (pools) => {
     if (gainerRank < loserRank || (gainerRank === loserRank && pool.change1h >= 0)) gainers.push(pool);
     else losers.push(pool);
   });
+  const sortedLosers = [...losers].sort((a, b) => a.change1h - b.change1h);
+  const symbolCounts = {};
+  for (const p of [...gainers, ...sortedLosers]) {
+    const k = (p.tokenSymbol || p.token || "").toLowerCase();
+    symbolCounts[k] = (symbolCounts[k] ?? 0) + 1;
+  }
+  const toInfo = (p) => {
+    const info = topInfo(p, p.change1h);
+    const k = (p.tokenSymbol || p.token || "").toLowerCase();
+    if (symbolCounts[k] > 1 && info.shortAddress) {
+      info.label = `${info.label} · ${info.shortAddress}`;
+      info.ambiguous = true;
+    }
+    return info;
+  };
   return {
-    gainers: gainers.map((p) => topInfo(p, p.change1h)),
-    losers: losers.sort((a, b) => a.change1h - b.change1h).map((p) => topInfo(p, p.change1h)),
+    gainers: gainers.map(toInfo),
+    losers: sortedLosers.map(toInfo),
   };
 };
 
-const topFields = (gainers, losers) => {
+const topFields = (gainers, losers, hasTokens = false) => {
   const g = gainers[0] ?? null;
   const l = losers[0] ?? null;
   return {
     top_gainers: gainers,
     top_losers: losers,
     top_gainer: g ? g.label : "none",
-    // Single-token narrative: there is a gainer but no loser.
-    top_loser: l ? l.label : (g ? "—" : "none"),
+    // No loser: "—" when the board has tokens but none is an eligible
+    // loser (single-token narrative, or every token dead / unreliable),
+    // "none" only when the board has no tokens at all (empty launchpad).
+    top_loser: l ? l.label : (hasTokens ? "—" : "none"),
     top_gainer_token: g ? g.token : "",
+    top_gainer_token_name: g ? (g.tokenName ?? "") : "",
     top_gainer_address: g ? g.tokenAddress : "",
     top_gainer_pool: g ? g.poolAddress : "",
     top_gainer_image: g ? g.imageUrl : "",
     top_loser_token: l ? l.token : "",
+    top_loser_token_name: l ? (l.tokenName ?? "") : "",
     top_loser_address: l ? l.tokenAddress : "",
     top_loser_pool: l ? l.poolAddress : "",
     top_loser_image: l ? l.imageUrl : "",
@@ -199,7 +238,10 @@ const buildNarrativeBoard = (pools) => {
     const c6 = groupChange(rows, "6h");
     const c24 = groupChange(rows, "24h");
     // Hot now: top gainers / losers are the highest / lowest 1h movers,
-    // up to 3 distinct tokens per side, never the same token twice.
+    // up to 3 distinct tokens per side, never the same token twice,
+    // and never a dead (rug) token: dead tokens belong on the Rug
+    // Board, not here. Dead tokens still count in `tokens` and in the
+    // Change / Dollar move above.
     const { gainers, losers } = selectTop3(rows);
     const tokens = new Set(rows.map((r) => r.tokenAddress)).size;
     return {
@@ -211,7 +253,7 @@ const buildNarrativeBoard = (pools) => {
       dollar_6h: c6.dollar,
       dollar_24h: c24.dollar,
       tokens,
-      ...topFields(gainers, losers),
+      ...topFields(gainers, losers, tokens > 0),
     };
   }).sort((a, b) => b.change_24h - a.change_24h);
 };
@@ -277,7 +319,10 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
       cohort.filter((p) => p.createdAt && now - new Date(p.createdAt).getTime() <= SEVEN_DAYS_MS).map((p) => p.tokenAddress)
     ).size;
     // Hot now: top gainers / losers are the highest / lowest 1h movers,
-    // up to 3 distinct tokens per side, never the same token twice.
+    // up to 3 distinct tokens per side, never the same token twice,
+    // and never a dead (rug) token: dead tokens belong on the Rug
+    // Board, not here. Dead tokens still count in tokens_total and
+    // in the Change / FDV change above.
     const { gainers, losers } = selectTop3(cohort);
     return {
       id,
@@ -290,7 +335,7 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
       fdv_change_6h: c6.dollar,
       fdv_change_24h: c24.dollar,
       tokens_7d: tokens7d,
-      ...topFields(gainers, losers),
+      ...topFields(gainers, losers, cohort.length > 0),
     };
   });
   // Biggest loser only when a launchpad actually had tokens and
