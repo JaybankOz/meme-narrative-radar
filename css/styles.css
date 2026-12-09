@@ -410,8 +410,19 @@ td:first-child {
 
 .sort-btn:hover,
 .sort-btn:focus-visible {
-  background: rgba(255, 255, 255, 0.18);
+  /* No background fill on hover/focus: only the letters and the
+     arrow change colour, to cyan, which stays readable on the
+     deep blue header and matches the blue design. */
+  background: transparent;
+  color: var(--cyan-400);
   outline: 2px solid var(--cyan-400);
+}
+
+.sort-btn:hover .sort-arrow,
+.sort-btn:focus-visible .sort-arrow,
+.sort-btn:hover .sort-arrow::after,
+.sort-btn:focus-visible .sort-arrow::after {
+  color: var(--cyan-400);
 }
 
 .sort-arrow {
@@ -440,6 +451,11 @@ td:first-child {
 
 .token-btn:hover,
 .token-btn:focus-visible {
+  /* No background fill on hover/focus, ever: only the token
+     name changes colour, to the blue accent (#2563eb light mode,
+     #60a5fa dark mode), plus an underline. The whole row may
+     still paint on hover (tbody tr:hover), but the token name
+     itself never gets a solid blue background behind it. */
   background: transparent;
   color: var(--accent);
   border: none;
@@ -567,17 +583,35 @@ td:first-child {
     background: rgba(255, 255, 255, 0.28);
   }
 
-  button[aria-pressed="true"]:hover,
-  .token-btn:hover {
+  button[aria-pressed="true"]:hover {
     background: var(--accent);
     color: #ffffff;
   }
 
-  header button[aria-pressed="true"]:hover {
-    background: #ffffff;
-    color: var(--accent-deep);
+  /* Token names and header controls: no background fill on
+     hover. The @media block above sets a background on generic
+     button:hover, so these rules must explicitly win for
+     .token-btn and .sort-btn (class specificity beats it).
+     Only the text colour changes, to the blue accent / cyan. */
+  .token-btn:hover {
+    background: transparent;
+    color: var(--accent);
+    text-decoration: underline;
   }
 
+  .sort-btn:hover {
+    background: transparent;
+    color: var(--cyan-400);
+  }
+
+  .sort-btn:hover .sort-arrow,
+  .sort-btn:hover .sort-arrow::after {
+    color: var(--cyan-400);
+  }
+
+  /* Whole-row hover paint stays: hovering anywhere on a token
+     row still paints the row. Only the token name itself and
+     the header controls lose their own background fill. */
   tbody tr:hover {
     background: var(--surface-muted);
   }
