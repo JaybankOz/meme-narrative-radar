@@ -77,11 +77,12 @@
     const list = launchpad !== "all" && data.narrativesTokensByLaunchpad?.[launchpad]
       ? data.narrativesTokensByLaunchpad[launchpad]
       : data.narratives_tokens;
-    if (!list?.length) return `<tr><td colspan="6">No gainers yet.</td></tr>`;
+    if (!list?.length) return `<tr><td colspan="7">No gainers yet.</td></tr>`;
     const rows = sortRows(list, sort, (r, k) => {
       if (k === "change1h") return r.change1h ?? r.change_1h;
       if (k === "token") return r.token;
       if (k === "narrative") return r.narrative;
+      if (k === "age") return parseAge(r.age);
       return r[k];
     });
     return rows
@@ -90,7 +91,8 @@
           `<td data-flash-key="narr:${r.tokenAddress}:change1h" class="${F.pctClass(r.change1h)}">${F.fmtPct(r.change1h)}</td>` +
           `<td data-flash-key="narr:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
           `<td data-flash-key="narr:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
-          `<td data-flash-key="narr:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td></tr>`
+          `<td data-flash-key="narr:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td>` +
+          `<td>${r.age ?? "unknown"}</td></tr>`
       )
       .join("");
   };
@@ -140,11 +142,12 @@
     const list = launchpad !== "all" && data.launchpadTokensByLaunchpad?.[launchpad]
       ? data.launchpadTokensByLaunchpad[launchpad]
       : data.launchpad_tokens;
-    if (!list?.length) return `<tr><td colspan="6">No gainers yet.</td></tr>`;
+    if (!list?.length) return `<tr><td colspan="7">No gainers yet.</td></tr>`;
     const rows = sortRows(list, sort, (r, k) => {
       if (k === "change1h") return r.change1h ?? r.change_1h;
       if (k === "token") return r.token;
       if (k === "launchpad") return r.launchpad_label;
+      if (k === "age") return parseAge(r.age);
       return r[k];
     });
     return rows
@@ -153,7 +156,8 @@
           `<td data-flash-key="lp:${r.tokenAddress}:change1h" class="${F.pctClass(r.change1h)}">${F.fmtPct(r.change1h)}</td>` +
           `<td data-flash-key="lp:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
           `<td data-flash-key="lp:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
-          `<td data-flash-key="lp:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td></tr>`
+          `<td data-flash-key="lp:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td>` +
+          `<td>${r.age ?? "unknown"}</td></tr>`
       )
       .join("");
   };

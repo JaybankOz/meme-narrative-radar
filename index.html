@@ -13,11 +13,7 @@
 <body>
   <header>
     <h1>Meme Narrative Radar</h1>
-    <p>Which meme narratives are hot today, which launchpads are printing, which bonding tokens are moving fastest, and what just rugged.</p>
-    <p id="last-updated">Last updated: not yet loaded</p>
-    <p id="live-note"><span class="live-dot" aria-hidden="true"></span> LIVE, updates every 60 seconds. Top gainers show the hottest tokens in the last hour (1h), not the 24h peak.</p>
-    <p id="data-status" role="status"></p>
-    <p>Solana only. Pump.fun, Launchlab and LetsBonk only.</p>
+    <p>Which meme narratives are hot today, which launchpads are printing, which bonding tokens are moving fastest, and what just rugged. Only on Solana.</p>
 
     <div role="group" aria-label="Launchpad filter">
       <button type="button" data-launchpad="all" aria-pressed="true">All launchpads</button>
@@ -45,6 +41,7 @@
               <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="price" aria-label="Sort by Price">Price <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="fdv" aria-label="Sort by FDV">FDV <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="liquidity" aria-label="Sort by Liquidity">Liquidity <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="age" aria-label="Sort by Age">Age <span class="sort-arrow" aria-hidden="true"></span></button></th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -100,6 +97,7 @@
               <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="price" aria-label="Sort by Price">Price <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="fdv" aria-label="Sort by FDV">FDV <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="liquidity" aria-label="Sort by Liquidity">Liquidity <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="launchpad-league" data-sort="age" aria-label="Sort by Age">Age <span class="sort-arrow" aria-hidden="true"></span></button></th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -173,6 +171,9 @@
   </main>
 
   <footer>
+    <p id="last-updated">Last updated: not yet loaded</p>
+    <p id="live-note"><span class="live-dot" aria-hidden="true"></span> LIVE, updates every 60 seconds. Top gainers show the hottest tokens in the last hour (1h), not the 24h peak.</p>
+    <p id="data-status" role="status"></p>
     <p>Data: CoinGecko API. Data shown on this page is attributed to CoinGecko.</p>
     <p>Solana only. Pump.fun, Launchlab and LetsBonk only. Meteora DBC and Boop.fun are out of scope.</p>
     <p>Peaks use our snapshot history since first seen. Holder data is not used yet, to add later.</p>

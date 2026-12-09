@@ -22,17 +22,19 @@ const check = (label, ok) => { if (!ok) { failures += 1; console.log(`FAIL ${lab
 const cellTexts = (html) => [...html.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
 
 // Flat Narrative Board: one row per token, never 3 tokens stacked
-// in one cell. Columns: Token | Narrative | 1h change | Price | FDV | Liquidity.
+// in one cell. Columns: Token | Narrative | 1h change | Price | FDV | Liquidity | Age.
 const narrativesTokens = [
-  { token: "DOGE", tokenName: "Dogecoin", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", narrative: "Dog", change1h: 80, price: 0.00001, fdv: 60_000, liquidity: 9_000 },
-  { token: "kittylick", tokenName: "kittylick Cat", tokenAddress: "KittyMintAddress11111111111111111111111", poolAddress: "addr2", imageUrl: "", narrative: "Cat", change1h: 337.9, price: 0.003, fdv: 80_000, liquidity: 16_000 },
+  { token: "DOGE", tokenName: "Dogecoin", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", narrative: "Dog", change1h: 80, price: 0.00001, fdv: 60_000, liquidity: 9_000, age: "35m" },
+  { token: "kittylick", tokenName: "kittylick Cat", tokenAddress: "KittyMintAddress11111111111111111111111", poolAddress: "addr2", imageUrl: "", narrative: "Cat", change1h: 337.9, price: 0.003, fdv: 80_000, liquidity: 16_000, age: "2h" },
 ];
 const narrHtml = render.narratives({ narratives_tokens: narrativesTokens }, "24h", { key: "change1h", dir: "desc" }, "all");
 const narrRows = [...narrHtml.matchAll(/<tr>(.*?)<\/tr>/gs)].map((m) => cellTexts(m[0]));
 check("Narrative Board has one row per token, 2 rows for 2 tokens", narrRows.length === 2);
-check("Narrative row order is Token, Narrative, 1h change, Price, FDV, Liquidity",
-  narrRows[0].length === 6 && narrRows[0][0].includes("kittylick") && narrRows[0][1] === "Cat" &&
-  narrRows[0][2].includes("337.9%") && narrRows[0][3].includes("0.003") && narrRows[0][4].includes("80,000") && narrRows[0][5].includes("16,000"));
+check("Narrative row order is Token, Narrative, 1h change, Price, FDV, Liquidity, Age",
+  narrRows[0].length === 7 && narrRows[0][0].includes("kittylick") && narrRows[0][1] === "Cat" &&
+  narrRows[0][2].includes("337.9%") && narrRows[0][3].includes("0.003") && narrRows[0][4].includes("80,000") && narrRows[0][5].includes("16,000") && narrRows[0][6] === "2h");
+check("Narrative Age sorts by real age, not alphabetically: 2h after 35m when ascending",
+  render.narratives({ narratives_tokens: narrativesTokens }, "24h", { key: "age", dir: "asc" }, "all").indexOf("DOGE") < render.narratives({ narratives_tokens: narrativesTokens }, "24h", { key: "age", dir: "asc" }, "all").indexOf("kittylick"));
 check("Narrative second row is the Dog token, with Dog as its narrative",
   narrRows[1][0].includes("DOGE") && narrRows[1][1] === "Dog");
 check("Narrative token is a clickable button with its CA",
@@ -52,17 +54,19 @@ const emptyHtml = render.narratives({ narratives_tokens: [] }, "24h", { key: "ch
 check("Empty flat Narrative Board shows No gainers yet", emptyHtml.includes("No gainers yet"));
 
 // Flat Launchpad League: one row per token, never 3 tokens stacked
-// in one cell. Columns: Token | Launchpad | 1h change | Price | FDV | Liquidity.
+// in one cell. Columns: Token | Launchpad | 1h change | Price | FDV | Liquidity | Age.
 const launchpadTokens = [
-  { token: "PUMPDOG", tokenName: "Pump Dog", tokenAddress: "LpPumpAddress11111111111111111111111", poolAddress: "addrLp1", imageUrl: "", narrative: "Dog", launchpad: "pump-fun", launchpad_label: "Pump.fun", change1h: 120, price: 0.001, fdv: 50_000, liquidity: 5_000 },
-  { token: "LABCAT", tokenName: "Lab Cat", tokenAddress: "LpLabAddress111111111111111111111111", poolAddress: "addrLp2", imageUrl: "", narrative: "Cat", launchpad: "raydium-launchlab", launchpad_label: "Launchlab", change1h: 60, price: 0.002, fdv: 40_000, liquidity: 4_000 },
+  { token: "PUMPDOG", tokenName: "Pump Dog", tokenAddress: "LpPumpAddress11111111111111111111111", poolAddress: "addrLp1", imageUrl: "", narrative: "Dog", launchpad: "pump-fun", launchpad_label: "Pump.fun", change1h: 120, price: 0.001, fdv: 50_000, liquidity: 5_000, age: "10m" },
+  { token: "LABCAT", tokenName: "Lab Cat", tokenAddress: "LpLabAddress111111111111111111111111", poolAddress: "addrLp2", imageUrl: "", narrative: "Cat", launchpad: "raydium-launchlab", launchpad_label: "Launchlab", change1h: 60, price: 0.002, fdv: 40_000, liquidity: 4_000, age: "3h" },
 ];
 const lpHtml = render.launchpads({ launchpad_tokens: launchpadTokens }, "24h", { key: "change1h", dir: "desc" }, "all");
 const lpRows = [...lpHtml.matchAll(/<tr>(.*?)<\/tr>/gs)].map((m) => cellTexts(m[0]));
 check("Launchpad League has one row per token, 2 rows for 2 tokens", lpRows.length === 2);
-check("Launchpad row order is Token, Launchpad, 1h change, Price, FDV, Liquidity",
-  lpRows[0].length === 6 && lpRows[0][0].includes("PUMPDOG") && lpRows[0][1] === "Pump.fun" &&
-  lpRows[0][2].includes("120.0%") && lpRows[0][3].includes("0.001") && lpRows[0][4].includes("50,000") && lpRows[0][5].includes("5,000"));
+check("Launchpad row order is Token, Launchpad, 1h change, Price, FDV, Liquidity, Age",
+  lpRows[0].length === 7 && lpRows[0][0].includes("PUMPDOG") && lpRows[0][1] === "Pump.fun" &&
+  lpRows[0][2].includes("120.0%") && lpRows[0][3].includes("0.001") && lpRows[0][4].includes("50,000") && lpRows[0][5].includes("5,000") && lpRows[0][6] === "10m");
+check("Launchpad Age sorts by real age, not alphabetically: 10m before 3h when ascending",
+  render.launchpads({ launchpad_tokens: launchpadTokens }, "24h", { key: "age", dir: "asc" }, "all").indexOf("PUMPDOG") < render.launchpads({ launchpad_tokens: launchpadTokens }, "24h", { key: "age", dir: "asc" }, "all").indexOf("LABCAT"));
 check("Launchpad second row is the Launchlab token, with Launchlab as its launchpad",
   lpRows[1][0].includes("LABCAT") && lpRows[1][1] === "Launchlab");
 check("Launchpad token is a clickable button with its CA",
@@ -100,10 +104,12 @@ const headerOrder = (sectionId) => {
   const section = indexHtml.split(`id="${sectionId}"`)[1].split("</thead>")[0];
   return [...section.matchAll(/data-sort="([^"]+)"/g)].map((m) => m[1]);
 };
-check("Narrative headers are token, narrative, change1h, price, fdv, liquidity",
-  JSON.stringify(headerOrder("narrative-board")) === JSON.stringify(["token", "narrative", "change1h", "price", "fdv", "liquidity"]));
-check("Launchpad headers are token, launchpad, change1h, price, fdv, liquidity",
-  JSON.stringify(headerOrder("launchpad-league")) === JSON.stringify(["token", "launchpad", "change1h", "price", "fdv", "liquidity"]));
+check("Narrative headers are token, narrative, change1h, price, fdv, liquidity, age",
+  JSON.stringify(headerOrder("narrative-board")) === JSON.stringify(["token", "narrative", "change1h", "price", "fdv", "liquidity", "age"]));
+check("Launchpad headers are token, launchpad, change1h, price, fdv, liquidity, age",
+  JSON.stringify(headerOrder("launchpad-league")) === JSON.stringify(["token", "launchpad", "change1h", "price", "fdv", "liquidity", "age"]));
+check("Rug Board has NO Age header (Jay: Age only on Top Narratives, Launchpad League, Bonding)",
+  !headerOrder("rug-board").includes("age"));
 check("No Top losers header anywhere in index.html",
   !indexHtml.includes("Top loser") && !indexHtml.includes("top_loser"));
 // Bonding Radar: 9 columns, 1h change only. 6h / 24h change are
@@ -162,6 +168,14 @@ const afterTable = (sectionId) => {
   const section = sectionHtml(sectionId);
   return section.split("</table>")[1] ?? "";
 };
+check("Header first paragraph is the original wording plus Only on Solana",
+  indexHtml.includes("Which meme narratives are hot today, which launchpads are printing, which bonding tokens are moving fastest, and what just rugged. Only on Solana.") &&
+  !indexHtml.includes("predicted"));
+check("Header Solana-only paragraph is gone",
+  !indexHtml.includes("<p>Solana only. Pump.fun, Launchlab and LetsBonk only.</p>"));
+check("Last updated, LIVE note and data-status are in the footer, not the header",
+  indexHtml.split("<footer>")[1].includes('id="last-updated"') && indexHtml.split("<footer>")[1].includes('id="live-note"') && indexHtml.split("<footer>")[1].includes('id="data-status"') &&
+  !indexHtml.split("</header>")[0].includes('id="last-updated"') && !indexHtml.split("</header>")[0].includes('id="live-note"'));
 check("Narrative heading is Top Narratives, not Narrative Board",
   indexHtml.includes("<h2>Top Narratives</h2>") && !indexHtml.includes("Narrative Board"));
 check("Narrative note is short, centered, and under the table",

@@ -348,7 +348,7 @@ const buildNarrativeBoard = (pools) => {
 // positive gainers exist. Each entry carries everything the
 // frontend row needs: token, CA, pool, image, narrative,
 // launchpad, 1h change, price, FDV, liquidity.
-const buildNarrativeTokens = (pools, limit = 20) => {
+const buildNarrativeTokens = (pools, limit = 20, now = Date.now()) => {
   const seenSymbols = new Set();
   return dedupeByToken(pools)
     .filter((p) => !p.unreliable1h && !isDead(p) && p.change1h > 0)
@@ -376,6 +376,7 @@ const buildNarrativeTokens = (pools, limit = 20) => {
         price: p.priceUsd,
         fdv: p.fdvUsd,
         liquidity: p.reserveUsd,
+        age: ageLabel(p.createdAt, now),
       };
     });
 };
@@ -383,10 +384,10 @@ const buildNarrativeTokens = (pools, limit = 20) => {
 // Flat Narrative Board per launchpad, same top-20 positive-gainer
 // list recomputed from that launchpad's pools only. "all" is the
 // overall flat list.
-const buildNarrativeTokensByLaunchpad = (pools, limit = 20) => {
-  const map = { all: buildNarrativeTokens(pools, limit) };
+const buildNarrativeTokensByLaunchpad = (pools, limit = 20, now = Date.now()) => {
+  const map = { all: buildNarrativeTokens(pools, limit, now) };
   for (const { id } of Object.values(LAUNCHPADS)) {
-    map[id] = buildNarrativeTokens(pools.filter((p) => tagLaunchpad(p.dexId, p).id === id), limit);
+    map[id] = buildNarrativeTokens(pools.filter((p) => tagLaunchpad(p.dexId, p).id === id), limit, now);
   }
   return map;
 };
@@ -405,15 +406,15 @@ const buildNarrativeTokensByLaunchpad = (pools, limit = 20) => {
 // shape as buildNarrativeTokens rows (they already carry
 // launchpad, launchpad_label and narrative), so the frontend
 // renders them the same way.
-const buildLaunchpadTokens = (pools, limit = 20) => buildNarrativeTokens(pools, limit);
+const buildLaunchpadTokens = (pools, limit = 20, now = Date.now()) => buildNarrativeTokens(pools, limit, now);
 
 // Flat Launchpad League per launchpad, same top-20 positive-gainer
 // list recomputed from that launchpad's pools only. "all" is the
 // overall flat list. This is what the launchpad filter shows.
-const buildLaunchpadTokensByLaunchpad = (pools, limit = 20) => {
-  const map = { all: buildLaunchpadTokens(pools, limit) };
+const buildLaunchpadTokensByLaunchpad = (pools, limit = 20, now = Date.now()) => {
+  const map = { all: buildLaunchpadTokens(pools, limit, now) };
   for (const { id } of Object.values(LAUNCHPADS)) {
-    map[id] = buildLaunchpadTokens(pools.filter((p) => tagLaunchpad(p.dexId, p).id === id), limit);
+    map[id] = buildLaunchpadTokens(pools.filter((p) => tagLaunchpad(p.dexId, p).id === id), limit, now);
   }
   return map;
 };

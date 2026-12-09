@@ -391,6 +391,7 @@ check("Flat board: HDG and TWO both kept, identical +237.3% but different addres
 check("Flat board: flat Pluto +0.0% is not a row", !flatRows.some((r) => r.token === "Pluto"));
 check("Flat board: dead DEAD -99% is not a row", !flatRows.some((r) => r.token === "DEAD"));
 check("Flat board: Cat row carries its narrative and its price / FDV / liquidity", flatRows[0].narrative === "Cat" && flatRows[0].price === 0.003 && flatRows[0].fdv === 80_000 && flatRows[0].liquidity === 16_000);
+check("Flat board: every row carries a real Age from pool createdAt (1h ago)", flatRows.every((r) => r.age === "1h"));
 check("Flat board: every row has a real contract address", flatRows.every((r) => /^[A-Za-z0-9]{32,44}$/.test(r.tokenAddress)));
 check("Flat board: at most 20 rows", buildNarrativeTokens([...Array(25)].map((_, i) => pool({ tokenAddress: `t${i}111111111111111111111111111111`, poolAddress: `addrT${i}`, tokenName: `Token Dog ${i}`, tokenSymbol: `TOK${i}`, fdvUsd: 10_000, reserveUsd: 1_000, change1h: 100 - i, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }))).length === 20);
 
