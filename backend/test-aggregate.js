@@ -96,6 +96,45 @@ const bonding = buildBondingRadar(pools, now);
 check("Bonding first is DOGE (score 206)", bonding[0].token === "DOGE" && approx(bonding[0].score, 206, 0.5));
 check("Bonding second is POPCAT (score 114)", bonding[1].token === "POPCAT" && approx(bonding[1].score, 114, 0.5));
 check("Bonding progress DOGE 60", approx(bonding[0].bonding_progress, 60, 0.5));
+// Dead tokens are moved out of Bonding and into Rug Board.
+// RUGDOG (-96% 24h) and DOWNDOG (-95% 24h) were in Bonding before;
+// both are down 90%+ so neither belongs there now, even though
+// their FDV is still under $100k.
+check("Bonding excludes RUGDOG (-96% 24h)", !bonding.some((b) => b.token === "RUGDOG"));
+check("Bonding excludes DOWNDOG (-95% 24h)", !bonding.some((b) => b.token === "DOWNDOG"));
+
+// Dead-token rule, hand-built: any timeframe at -90% or worse is dead.
+const deadPools = [
+  // DEAD: FDV $50,000, down -99% on 1h, 6h and 24h. First seen (no peak).
+  pool({ tokenAddress: "dead1", poolAddress: "addrDead", tokenName: "Dead Dog", tokenSymbol: "DEAD", fdvUsd: 50_000, reserveUsd: 1_000, change1h: -99, change6h: -99, change24h: -99, volume24h: 500, createdAt: new Date(now - 24 * h).toISOString() }),
+  // HALF: FDV $50,000, down -50% in 24h only. Still alive, still bonding.
+  pool({ tokenAddress: "half1", poolAddress: "addrHalf", tokenName: "Half Dog", tokenSymbol: "HALF", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -10, change6h: -20, change24h: -50, volume24h: 500, createdAt: new Date(now - 24 * h).toISOString() }),
+  // OLD24: FDV $50,000, down -91% in 24h but only -10% in 1h.
+  // The 24h rule alone moves it to Rug.
+  pool({ tokenAddress: "old241", poolAddress: "addrOld24", tokenName: "Old 24 Dog", tokenSymbol: "OLD24", fdvUsd: 50_000, reserveUsd: 1_000, change1h: -10, change6h: -20, change24h: -91, volume24h: 500, createdAt: new Date(now - 24 * h).toISOString() }),
+  // FASTDEAD: FDV $50,000, down -99% in the last hour only, -50% in 24h.
+  // The 1h rule alone moves it to Rug.
+  pool({ tokenAddress: "fast1", poolAddress: "addrFast", tokenName: "Fast Dead Dog", tokenSymbol: "FASTDEAD", fdvUsd: 50_000, reserveUsd: 1_000, change1h: -99, change6h: -50, change24h: -50, volume24h: 500, createdAt: new Date(now - 24 * h).toISOString() }),
+  // NOLIQUID: FDV $50,000, down -99% in 24h, reserve 0.0, no liquidity
+  // left at all. That is the exact case the user described, and it
+  // must still appear in Rug (FDV is known, so value destroyed is
+  // computable), not vanish from both boards.
+  pool({ tokenAddress: "noliq1", poolAddress: "addrNoliq", tokenName: "No Liquid Dog", tokenSymbol: "NOLIQUID", fdvUsd: 50_000, reserveUsd: 0, change1h: -99, change6h: -99, change24h: -99, volume24h: 500, createdAt: new Date(now - 24 * h).toISOString() }),
+];
+const deadBonding = buildBondingRadar(deadPools, now);
+check("Bonding excludes DEAD (FDV $50k, -99% on all timeframes)", !deadBonding.some((b) => b.token === "DEAD"));
+check("Bonding keeps HALF (-50% 24h, FDV $50k)", deadBonding.some((b) => b.token === "HALF"));
+check("Bonding excludes OLD24 (-91% 24h, -10% 1h)", !deadBonding.some((b) => b.token === "OLD24"));
+check("Bonding excludes FASTDEAD (-99% 1h, -50% 24h)", !deadBonding.some((b) => b.token === "FASTDEAD"));
+const deadRugs = buildRugBoard(deadPools, getPeak, now);
+check("Rug includes DEAD (-99%, first seen)", deadRugs.some((r) => r.token === "DEAD"));
+check("Rug includes OLD24 (-91% 24h, first seen)", deadRugs.some((r) => r.token === "OLD24"));
+check("Rug includes FASTDEAD (-99% 1h, first seen)", deadRugs.some((r) => r.token === "FASTDEAD"));
+check("Rug includes NOLIQUID (-99%, reserve 0.0, FDV known)", deadRugs.some((r) => r.token === "NOLIQUID"));
+check("Bonding excludes NOLIQUID (-99%, reserve 0.0)", !deadBonding.some((b) => b.token === "NOLIQUID"));
+check("Rug excludes HALF (-50% 24h, not dead)", !deadRugs.some((r) => r.token === "HALF"));
+check("DEAD rug is marked new, not enough history", deadRugs.find((r) => r.token === "DEAD")?.isNew === true);
+check("DEAD rug liquidity pulled is 0, not a fake number", deadRugs.find((r) => r.token === "DEAD")?.liquidity_pulled === 0);
 
 const { rows, biggestLoser } = buildLaunchpadLeague(pools, now);
 const pump = rows.find((r) => r.id === "pump-fun");

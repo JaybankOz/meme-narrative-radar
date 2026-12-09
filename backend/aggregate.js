@@ -17,13 +17,22 @@
 //   progress = min(99, fdvUsd / 100_000 * 100)
 // A pool is bonding while fdvUsd < 100_000.
 //
-// Rug rule: change24h <= -90 AND a sharp liquidity drop.
+// Rug rule: price down 90% or more on ANY timeframe (1h, 6h or 24h),
+// plus a sharp liquidity drop. A token that fell 99% in the last
+// hour is dead even if its 24h change has not caught up yet.
 // Liquidity drop = (reserveUsd - peakLiquidity) / peakLiquidity * 100.
 // On a pool's first sighting there is no peak history yet, so it is
 // marked isNew ("new, not enough history") and included on the price
 // evidence alone. Once history exists, liquidityDown <= -50 is required.
-// Value destroyed = max(peakFdv, fdv24hAgo) - fdvUsd.
+// A token down 90%+ in price whose liquidity has NOT dropped with
+// established history is a price crash, not a rug, and stays off the
+// Rug Board (see the DOWNDOG test). Value destroyed = max(peakFdv,
+// fdv 1h ago, fdv 6h ago, fdv 24h ago) - fdvUsd.
 // Liquidity pulled = peakLiquidity - reserveUsd (0 when no peak yet).
+// Dead rule, shared by Bonding (exclusion) and Rug (inclusion):
+// down 90% or more on any timeframe means dead, not bonding.
+const DEAD_DROP = -90;
+const isDead = (p) => p.change1h <= DEAD_DROP || p.change6h <= DEAD_DROP || p.change24h <= DEAD_DROP;
 const { tagNarrative, tagLaunchpad, LAUNCHPADS } = require("./tagging");
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -131,7 +140,10 @@ const buildNarrativesByLaunchpad = (pools) => {
 
 const buildBondingRadar = (pools, now = Date.now()) => {
   const bonding = pools
-    .filter((p) => p.fdvUsd > 0 && p.fdvUsd < BONDING_FDV_CAP)
+    // Dead tokens are not bonding: down 90% or more on 1h, 6h or 24h
+    // is excluded even when FDV is still under $100k. They belong on
+    // the Rug Board, not here.
+    .filter((p) => p.fdvUsd > 0 && p.fdvUsd < BONDING_FDV_CAP && !isDead(p))
     .map((p) => {
       const progress = Math.min(99, (p.fdvUsd / BONDING_FDV_CAP) * 100);
       const growth = volumeGrowth(p);
@@ -206,16 +218,27 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
 const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   const rugs = [];
   for (const pool of pools) {
-    if (pool.change24h > -90) continue;
-    if (!(pool.reserveUsd > 0)) continue; // reserve_in_usd 0.0 excluded
+    // Dead on any timeframe (1h, 6h or 24h), not just 24h: a token
+    // that fell 99% in the last hour is a rug candidate now, even if
+    // its 24h change is only -50% so far.
+    if (!isDead(pool)) continue;
+    // No reserve gate: a dead token with reserve 0.0 is exactly the
+    // case the user described, no liquidity left, nothing in it again.
+    // It qualifies if its FDV is known, because value destroyed is
+    // computed from FDV. Liquidity pulled is peakLiquidity - 0 when a
+    // peak exists, else 0 (not a fake number).
+    if (!(pool.fdvUsd > 0)) continue;
     const peak = getPeak ? getPeak(pool.poolAddress || pool.tokenAddress) : null;
     const isNew = !peak || (now - (peak.firstSeenAt ?? now) < ONE_HOUR_MS);
     const peakFdv = peak?.peakFdv ?? 0;
     const peakLiquidity = peak?.peakLiquidity ?? 0;
     const liquidityDown = peakLiquidity > 0 ? ((pool.reserveUsd - peakLiquidity) / peakLiquidity) * 100 : 0;
     if (!isNew && liquidityDown > -50) continue; // down in price, not down in liquidity: not a rug
-    const fdv24hAgo = fdvAt(pool.fdvUsd, pool.change24h);
-    const valueDestroyed = Math.max(peakFdv, fdv24hAgo) - pool.fdvUsd;
+    // Value destroyed uses the worst timeframe: a token down 99% in
+    // the last hour was worth far more an hour ago than 24h ago.
+    // Non-finite candidates (change of exactly -100%) are ignored.
+    const fdvThenCandidates = [peakFdv, fdvAt(pool.fdvUsd, pool.change1h), fdvAt(pool.fdvUsd, pool.change6h), fdvAt(pool.fdvUsd, pool.change24h)].filter(Number.isFinite);
+    const valueDestroyed = Math.max(...fdvThenCandidates, 0) - pool.fdvUsd;
     const launchpad = tagLaunchpad(pool.dexId, pool);
     rugs.push({
       token: pool.tokenSymbol || pool.token,
@@ -243,4 +266,4 @@ const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   return rugs.sort((a, b) => b.value_destroyed - a.value_destroyed);
 };
 
-module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth };
+module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth, isDead, DEAD_DROP };

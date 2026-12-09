@@ -55,7 +55,7 @@
 
     <section id="bonding-radar">
       <h2>Bonding Radar</h2>
-      <p>Memecoins still on the bonding curve and going up fast, ranked by speed. Score uses price change, volume growth and bonding progress. Holder data is not used.</p>
+      <p>Memecoins still on the bonding curve and going up fast, ranked by speed. Score uses price change, volume growth and bonding progress. Holder data is not used. Tokens down 90% or more on any timeframe (1h, 6h or 24h) are moved to Rug Board, so dead tokens do not appear here.</p>
       <div class="pagination-controls" role="group" aria-label="Bonding Radar pagination">
         <label for="bonding-page-size">Show
           <select id="bonding-page-size">
@@ -114,7 +114,7 @@
     <section id="rug-board">
       <h2>Rug Board</h2>
       <p>Suspected rugs, ranked by how much was pulled. Labelled as suspected, not proven. Peaks use our snapshot history since first seen. Rows with under 1 hour of history show "new, not enough history."</p>
-      <p>Rule: price down more than 90% in 24h, plus a sharp drop in liquidity.</p>
+      <p>Rule: price down more than 90% in 1h, 6h or 24h, plus a sharp drop in liquidity. Tokens down 90% or more that are first seen here are included on price alone, marked "new, not enough history".</p>
       <div class="table-scroll">
         <table>
           <thead>
@@ -131,7 +131,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p>Pools with reserve in USD of 0.0 are excluded from this board. Holder data is not used here, to add later.</p>
+      <p>A token with no liquidity left (reserve 0.0) still appears here if its FDV is known, because that is the point, the liquidity is gone. Holder data is not used here, to add later.</p>
     </section>
 
     <section id="token-detail" hidden>
