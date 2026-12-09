@@ -2,6 +2,9 @@
 // Time buttons live in .board-controls above each table, not inside a <th>.
 // Token names are real <button class="token-btn"> elements that open Token Detail.
 // Every table header is a <button class="sort-btn"> that sorts that column.
+// The old board-controls 1h/6h/24h buttons above the tables are removed.
+// Timeframe is fixed at 24h now. Bonding 1h/6h/24h sorting still works
+// through the 1h change, 6h change and 24h change headers in the table itself.
 
 (() => {
   // Same data as data/sample.json, embedded so the page works when
@@ -113,21 +116,6 @@
           dir: board === "rug-board" && key === "down" ? "asc" : NUMERIC_SORTS.has(key) ? "desc" : "asc",
         };
       }
-      renderAll();
-      return;
-    }
-
-    const timeBtn = e.target.closest("button[data-board][data-timeframe]");
-    if (timeBtn) {
-      const board = timeBtn.dataset.board;
-      state.timeframes[board] = timeBtn.dataset.timeframe;
-      // Keep the table sorted by the timeframe you just picked.
-      state.sorts[board] = board === "bonding-radar"
-        ? { key: `change_${state.timeframes[board]}`, dir: "desc" }
-        : board === "rug-board"
-          ? { key: "down", dir: "asc" }
-          : { key: "change", dir: "desc" };
-      setPressed(`button[data-board="${board}"]`, timeBtn);
       renderAll();
       return;
     }
