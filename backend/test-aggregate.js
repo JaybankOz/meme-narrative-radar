@@ -169,5 +169,76 @@ check("RUGDOG liquidity pulled 11000", approx(rugs[0].liquidity_pulled, 11_000, 
 check("RUGDOG liquidity down ~-91.7", approx(rugs[0].liquidity_down, -91.7, 0.5));
 check("DOWNDOG excluded (price down, liquidity not down)", !rugs.some((r) => r.token === "DOWNDOG"));
 
+// --- Dedupe + outlier guard + top 3 (screenshot bug, 09 Dec) ---
+// SAH in two pools: a $10-liquidity pool at +4,196,841% 1h and a
+// $50,000-liquidity pool at -99% 1h. The representative pool must be
+// the high-liquidity one, so SAH is a top LOSER, never a top gainer
+// at +4,196,841%, and never on both sides. A normal Other token at
+// +10% 1h is the top gainer instead. Other Change / Dollar must stay
+// finite: the capped dollar move cannot be +$1.8B from one bad pool.
+const sahPools = [
+  pool({ tokenAddress: "sah1", poolAddress: "addrSahLow", tokenName: "Sah Token", tokenSymbol: "SAH", fdvUsd: 1_000, reserveUsd: 10, change1h: 4_196_841, change6h: 100, change24h: 100, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "sah1", poolAddress: "addrSahHigh", tokenName: "Sah Token", tokenSymbol: "SAH", fdvUsd: 50_000, reserveUsd: 50_000, change1h: -99, change6h: -50, change24h: -50, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "norm1", poolAddress: "addrNorm", tokenName: "Normal Other", tokenSymbol: "NORM", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 10, change6h: 5, change24h: 5, createdAt: new Date(now - h).toISOString() }),
+];
+const sahOther = buildNarrativeBoard(sahPools).find((n) => n.name === "Other");
+check("SAH dedupe: Other has 2 distinct tokens, not 3 pools", sahOther.tokens === 2);
+check("SAH dedupe: top gainer is NORM +10%, not SAH +4,196,841%", sahOther.top_gainer.startsWith("NORM") && !sahOther.top_gainer.includes("4,196,841"));
+check("SAH dedupe: SAH is the top loser at -99% 1h", sahOther.top_loser.startsWith("SAH") && sahOther.top_loser.includes("-99.0%"));
+check("SAH dedupe: SAH appears in top_losers only, never in top_gainers", sahOther.top_gainers.every((g) => g.tokenAddress !== "sah1") && sahOther.top_losers.some((l) => l.tokenAddress === "sah1"));
+check("SAH dedupe: Other dollar_24h is finite and under $1,000,000", Number.isFinite(sahOther.dollar_24h) && Math.abs(sahOther.dollar_24h) < 1_000_000);
+
+// WEIRDCAT in two Cat pools: +81.1% 1h on a $1,000-liquidity pool and
+// -82.9% 1h on a $50,000-liquidity pool. After dedupe it appears at
+// most once across both top lists, as the loser, never both sides.
+const weirdPools = [
+  pool({ tokenAddress: "weird1", poolAddress: "addrWeirdLow", tokenName: "Weird Cat", tokenSymbol: "WEIRDCAT", fdvUsd: 10_000, reserveUsd: 1_000, change1h: 81.1, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "weird1", poolAddress: "addrWeirdHigh", tokenName: "Weird Cat", tokenSymbol: "WEIRDCAT", fdvUsd: 40_000, reserveUsd: 50_000, change1h: -82.9, change6h: -50, change24h: -50, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "cat2", poolAddress: "addrCat2", tokenName: "Calm Cat", tokenSymbol: "CALM", fdvUsd: 20_000, reserveUsd: 5_000, change1h: 20, change6h: 5, change24h: 5, createdAt: new Date(now - h).toISOString() }),
+];
+const weirdCat = buildNarrativeBoard(weirdPools).find((n) => n.name === "Cat");
+const weirdAppearances = [...weirdCat.top_gainers, ...weirdCat.top_losers].filter((t) => t.tokenAddress === "weird1").length;
+check("WEIRDCAT appears at most once across top gainers and top losers", weirdAppearances <= 1);
+check("WEIRDCAT top gainer is CALM +20%, not WEIRDCAT +81.1%", weirdCat.top_gainer.startsWith("CALM"));
+check("WEIRDCAT top loser is WEIRDCAT -82.9%", weirdCat.top_loser.startsWith("WEIRDCAT"));
+
+// Outlier in its only pool: +20,000% 1h. It is skipped for top
+// gainer ranking (capped at +10,000% for the dollar maths), so the
+// normal +5% token is the top gainer, not the outlier.
+const outlierPools = [
+  pool({ tokenAddress: "out1", poolAddress: "addrOut", tokenName: "Outlier Dog", tokenSymbol: "OUT", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 20_000, change6h: 100, change24h: 20_000, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "normdog1", poolAddress: "addrNormDog", tokenName: "Normal Dog", tokenSymbol: "NORMDOG", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 5, change6h: 5, change24h: 5, createdAt: new Date(now - h).toISOString() }),
+];
+const outDog = buildNarrativeBoard(outlierPools).find((n) => n.name === "Dog");
+check("Outlier +20,000% 1h is skipped: top gainer is NORMDOG +5%", outDog.top_gainer.startsWith("NORMDOG"));
+check("Outlier +20,000% 1h is not in top_gainers", !outDog.top_gainers.some((g) => g.tokenAddress === "out1"));
+check("Outlier dollar_24h is finite and capped (under $100,000)", Number.isFinite(outDog.dollar_24h) && Math.abs(outDog.dollar_24h) < 100_000);
+
+// Single-token narrative: FRUG alone. It is the gainer only; the
+// loser is an em dash, not the same token again.
+const singlePools = [
+  pool({ tokenAddress: "frug1", poolAddress: "addrFrug", tokenName: "Froggy Frug", tokenSymbol: "FRUG", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+];
+const frug = buildNarrativeBoard(singlePools).find((n) => n.name === "Frog");
+check("Single-token Frog top gainer is FRUG", frug.top_gainer.startsWith("FRUG"));
+check("Single-token Frog top loser is an em dash, not FRUG again", frug.top_loser === "\u2014" && frug.top_losers.length === 0 && frug.top_gainers.length === 1);
+
+// Top 3: a narrative with 5 distinct tokens must show 3 gainers and
+// 2 losers (5 distinct tokens, no overlap), sorted by 1h change.
+const fivePools = [50, 30, 10, -10, -30].map((c, i) => pool({
+  tokenAddress: `five${i}`, poolAddress: `addrFive${i}`, tokenName: `Five Dog ${i}`, tokenSymbol: `FIVE${i}`,
+  fdvUsd: 10_000, reserveUsd: 5_000, change1h: c, change6h: c, change24h: c, createdAt: new Date(now - h).toISOString(),
+}));
+const fiveDog = buildNarrativeBoard(fivePools).find((n) => n.name === "Dog");
+check("Top 3: 5-token narrative shows 3 gainers", fiveDog.top_gainers.length === 3);
+check("Top 3: 5-token narrative shows 2 losers (no overlap, 5 distinct)", fiveDog.top_losers.length === 2);
+check("Top 3: gainers and losers share no tokenAddress", fiveDog.top_gainers.every((g) => !fiveDog.top_losers.some((l) => l.tokenAddress === g.tokenAddress)));
+check("Top 3: gainers are sorted by 1h change descending", fiveDog.top_gainers.map((g) => g.change1h).join(",") === "50,30,10");
+check("Top 3: losers are sorted by 1h change ascending", fiveDog.top_losers.map((l) => l.change1h).join(",") === "-30,-10");
+// Launchpad League also gets top 3 from the same deduped list.
+const fiveLeague = buildLaunchpadLeague(fivePools, now).rows.find((r) => r.id === "pump-fun");
+check("Launchpad top 3: 3 gainers, 2 losers, no overlap", fiveLeague.top_gainers.length === 3 && fiveLeague.top_losers.length === 2 && fiveLeague.top_gainers.every((g) => !fiveLeague.top_losers.some((l) => l.tokenAddress === g.tokenAddress)));
+
+
 console.log(`Stage 7 test: ${failures} failures.`);
 if (failures) process.exit(1);

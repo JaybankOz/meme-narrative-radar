@@ -12,9 +12,9 @@
   // The three launchpads in scope, with no data yet. Used only as the
   // empty state, so the Launchpad League still lists its rows.
   const emptyLaunchpads = () => [
-    { id: "pump-fun", label: "Pump.fun", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
-    { id: "raydium-launchlab", label: "Launchlab", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
-    { id: "letsbonk-fun", label: "LetsBonk (letsbonk-fun)", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
+    { id: "pump-fun", label: "Pump.fun", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainers: [], top_losers: [], top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
+    { id: "raydium-launchlab", label: "Launchlab", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainers: [], top_losers: [], top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
+    { id: "letsbonk-fun", label: "LetsBonk (letsbonk-fun)", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainers: [], top_losers: [], top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
   ];
 
   const emptySnapshot = (error) => ({
@@ -243,6 +243,16 @@
       ...Object.values(data.narrativesByLaunchpad ?? {}).flat(),
     ];
     for (const n of allNarratives) {
+      const tops = [
+        ...(Array.isArray(n.top_gainers) ? n.top_gainers : []),
+        ...(Array.isArray(n.top_losers) ? n.top_losers : []),
+      ];
+      for (const entry of tops) {
+        if (!entry.tokenAddress) continue;
+        if (entry.tokenAddress.toUpperCase() === needle || String(entry.token).toUpperCase() === needle) {
+          rows.push({ token: entry.token, tokenName: entry.token, tokenAddress: entry.tokenAddress, poolAddress: entry.poolAddress, imageUrl: entry.imageUrl, narrative: n.name, launchpad: "none yet", launchpad_label: "none yet" });
+        }
+      }
       for (const kind of ["gainer", "loser"]) {
         const addr = kind === "gainer" ? n.top_gainer_address : n.top_loser_address;
         const token = kind === "gainer" ? n.top_gainer_token : n.top_loser_token;
@@ -253,6 +263,16 @@
       }
     }
     for (const r of data.launchpads ?? []) {
+      const tops = [
+        ...(Array.isArray(r.top_gainers) ? r.top_gainers : []),
+        ...(Array.isArray(r.top_losers) ? r.top_losers : []),
+      ];
+      for (const entry of tops) {
+        if (!entry.tokenAddress) continue;
+        if (entry.tokenAddress.toUpperCase() === needle || String(entry.token).toUpperCase() === needle) {
+          rows.push({ token: entry.token, tokenName: entry.token, tokenAddress: entry.tokenAddress, poolAddress: entry.poolAddress, imageUrl: entry.imageUrl, narrative: "none yet", launchpad: r.id, launchpad_label: r.label });
+        }
+      }
       for (const kind of ["gainer", "loser"]) {
         const addr = kind === "gainer" ? r.top_gainer_address : r.top_loser_address;
         const token = kind === "gainer" ? r.top_gainer_token : r.top_loser_token;

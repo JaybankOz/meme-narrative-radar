@@ -47,6 +47,8 @@ const buildEmptySnapshot = (error, sources = []) => ({
     tokens_7d: 0,
     top_gainer: "none",
     top_loser: "none",
+    top_gainers: [],
+    top_losers: [],
   })),
   rugs: [],
   biggestLoser: null,

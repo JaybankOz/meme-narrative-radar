@@ -21,9 +21,22 @@
     return `<button type="button" class="token-btn" data-token="${escAttr(key)}"${addrAttr}><span class="token-cell-inner">${media}<span>${label}</span></span></button>`;
   };
 
-  // Top gainer / top loser cell: clickable when the backend supplied a
-  // real contract address, plain text when it is "none" or has no CA.
+  // Top gainers / top losers cell: up to 3 distinct tokens, each on
+  // its own line, clickable when the backend supplied a real contract
+  // address. Falls back to the single top_gainer / top_loser field
+  // for rows built without the top_gainers / top_losers arrays.
+  // A single-token narrative shows its token as gainer only and "—"
+  // as loser, never the same token on both sides.
   const topCell = (row, kind) => {
+    const list = kind === "gainer" ? row.top_gainers : row.top_losers;
+    if (Array.isArray(list)) {
+      if (!list.length) return kind === "loser" && row.top_gainer && row.top_gainer !== "none" ? "—" : "none";
+      return list.map((entry) => {
+        const label = entry.label ?? `${entry.token ?? ""} ${entry.change1h >= 0 ? "+" : ""}${Number(entry.change1h ?? 0).toFixed(1)}% (1h)`;
+        if (!entry.tokenAddress) return escAttr(label);
+        return tokenCell(label, entry.imageUrl, entry.tokenAddress);
+      }).join("<br>");
+    }
     const label = kind === "gainer" ? row.top_gainer : row.top_loser;
     const address = kind === "gainer" ? row.top_gainer_address : row.top_loser_address;
     const imageUrl = kind === "gainer" ? row.top_gainer_image : row.top_loser_image;

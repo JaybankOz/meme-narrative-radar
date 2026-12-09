@@ -37,6 +37,52 @@
 // larger pool sample, not from lowering the threshold.
 const DEAD_DROP = -90;
 const isDead = (p) => p.change1h <= DEAD_DROP || p.change6h <= DEAD_DROP || p.change24h <= DEAD_DROP;
+// Outlier guard: a 1h change over +10,000% or under -99.9% is not a
+// real move, it is a bad pool (e.g. SAH +4,196,841% in 1h on a
+// $10-liquidity pool, while its $50,000-liquidity pool was -99%).
+// Changes are capped at +10,000% / -99.9% for every dollar / percent
+// calculation, so one bad pool cannot drive a +$1.8B dollar move, and
+// a token whose 1h change is outside that range is skipped for top
+// gainer / loser ranking (see unreliable1h below).
+const CHANGE_CAP_HIGH = 10_000;
+const CHANGE_CAP_LOW = -99.9;
+const clampChange = (v) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(CHANGE_CAP_HIGH, Math.max(CHANGE_CAP_LOW, n));
+};
+const isOutlier1h = (change1h) => {
+  const n = Number(change1h);
+  return Number.isFinite(n) && (n > CHANGE_CAP_HIGH || n < CHANGE_CAP_LOW);
+};
+// Deduplicate by token, not by pool: the same tokenAddress can appear
+// in several pools (different dexes / pairs) with wildly different
+// price_change_percentage values, so picking top gainer / loser from
+// pools lets one token be both top gainer and top loser (SAH
+// +4,196,841% and -99% in 1h, WEIRDCAT +81.1% and -82.9% in 1h).
+// Keep only ONE pool per token: the pool with the highest liquidity
+// (reserveUsd), which is the most reliable price. Ties break on FDV.
+// Every board uses this helper, so all boards see the same token list.
+// The returned pools carry capped changes (see clampChange) plus
+// unreliable1h, set from the ORIGINAL 1h change before capping.
+const dedupeByToken = (pools) => {
+  const best = new Map();
+  for (const pool of pools ?? []) {
+    const key = pool.tokenAddress || pool.poolAddress || pool.poolId || "";
+    if (!key) continue;
+    const prev = best.get(key);
+    if (!prev || pool.reserveUsd > prev.reserveUsd || (pool.reserveUsd === prev.reserveUsd && pool.fdvUsd > prev.fdvUsd)) {
+      best.set(key, pool);
+    }
+  }
+  return [...best.values()].map((pool) => ({
+    ...pool,
+    change1h: clampChange(pool.change1h),
+    change6h: clampChange(pool.change6h),
+    change24h: clampChange(pool.change24h),
+    unreliable1h: isOutlier1h(pool.change1h),
+  }));
+};
 const { tagNarrative, tagLaunchpad, LAUNCHPADS } = require("./tagging");
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -54,21 +100,62 @@ const fmtTop1h = (pool, change) => `${fmtTop(pool, change)} (1h)`;
 // from CoinGecko, so the frontend can make it clickable and show the CA.
 // Never invented: every address comes from pool.tokenAddress.
 const topInfo = (pool, change) => ({
-  label: pool ? fmtTop(pool, change) : "none",
+  label: pool ? fmtTop1h(pool, change) : "none",
   token: pool ? (pool.tokenSymbol || pool.token) : "",
   tokenAddress: pool ? (pool.tokenAddress ?? "") : "",
   poolAddress: pool ? (pool.poolAddress ?? "") : "",
   imageUrl: pool ? (pool.imageUrl ?? "") : "",
+  change1h: pool ? change : 0,
 });
 
-const topFields = (gainerPool, gainerChange, loserPool, loserChange) => {
-  const g = topInfo(gainerPool, gainerChange);
-  const l = topInfo(loserPool, loserChange);
+// Top 3 gainers and top 3 losers, from deduplicated tokens sorted by
+// 1h change. Outlier 1h moves (unreliable1h) are skipped for ranking.
+// Each token appears at most once across both lists: a token in both
+// the top 3 and the bottom 3 (only possible when a narrative has
+// fewer than 6 distinct tokens) is kept only on the side where its
+// rank is more extreme; on a tie it stays on the gainer side when
+// its change is >= 0, otherwise on the loser side. So with 5 tokens
+// the lists are 3 gainers + 2 losers, with 2 tokens 1 + 1, and with
+// 1 token 1 gainer and no loser (top_loser "—").
+const selectTop3 = (pools) => {
+  const eligible = [...(pools ?? [])].filter((p) => !p.unreliable1h).sort((a, b) => b.change1h - a.change1h);
+  const n = eligible.length;
+  const gainers = [];
+  const losers = [];
+  eligible.forEach((pool, i) => {
+    const gainerRank = i;
+    const loserRank = n - 1 - i;
+    const inGainers = gainerRank < 3;
+    const inLosers = loserRank < 3;
+    if (!inGainers && !inLosers) return;
+    if (inGainers && !inLosers) { gainers.push(pool); return; }
+    if (inLosers && !inGainers) { losers.push(pool); return; }
+    if (gainerRank < loserRank || (gainerRank === loserRank && pool.change1h >= 0)) gainers.push(pool);
+    else losers.push(pool);
+  });
   return {
-    top_gainer_token: g.token, top_gainer_address: g.tokenAddress,
-    top_gainer_pool: g.poolAddress, top_gainer_image: g.imageUrl,
-    top_loser_token: l.token, top_loser_address: l.tokenAddress,
-    top_loser_pool: l.poolAddress, top_loser_image: l.imageUrl,
+    gainers: gainers.map((p) => topInfo(p, p.change1h)),
+    losers: losers.sort((a, b) => a.change1h - b.change1h).map((p) => topInfo(p, p.change1h)),
+  };
+};
+
+const topFields = (gainers, losers) => {
+  const g = gainers[0] ?? null;
+  const l = losers[0] ?? null;
+  return {
+    top_gainers: gainers,
+    top_losers: losers,
+    top_gainer: g ? g.label : "none",
+    // Single-token narrative: there is a gainer but no loser.
+    top_loser: l ? l.label : (g ? "—" : "none"),
+    top_gainer_token: g ? g.token : "",
+    top_gainer_address: g ? g.tokenAddress : "",
+    top_gainer_pool: g ? g.poolAddress : "",
+    top_gainer_image: g ? g.imageUrl : "",
+    top_loser_token: l ? l.token : "",
+    top_loser_address: l ? l.tokenAddress : "",
+    top_loser_pool: l ? l.poolAddress : "",
+    top_loser_image: l ? l.imageUrl : "",
   };
 };
 
@@ -100,8 +187,9 @@ const groupChange = (pools, timeframe) => {
 };
 
 const buildNarrativeBoard = (pools) => {
+  const deduped = dedupeByToken(pools);
   const groups = new Map();
-  for (const pool of pools) {
+  for (const pool of deduped) {
     const narrative = tagNarrative(pool.tokenName, pool.tokenSymbol, pool.categories ?? []);
     if (!groups.has(narrative)) groups.set(narrative, []);
     groups.get(narrative).push(pool);
@@ -110,8 +198,9 @@ const buildNarrativeBoard = (pools) => {
     const c1 = groupChange(rows, "1h");
     const c6 = groupChange(rows, "6h");
     const c24 = groupChange(rows, "24h");
-    // Hot now: top gainer / loser are the highest / lowest 1h movers.
-    const byChange1h = [...rows].sort((a, b) => b.change1h - a.change1h);
+    // Hot now: top gainers / losers are the highest / lowest 1h movers,
+    // up to 3 distinct tokens per side, never the same token twice.
+    const { gainers, losers } = selectTop3(rows);
     const tokens = new Set(rows.map((r) => r.tokenAddress)).size;
     return {
       name,
@@ -122,9 +211,7 @@ const buildNarrativeBoard = (pools) => {
       dollar_6h: c6.dollar,
       dollar_24h: c24.dollar,
       tokens,
-      top_gainer: fmtTop1h(byChange1h[0], byChange1h[0].change1h),
-      top_loser: fmtTop1h(byChange1h[byChange1h.length - 1], byChange1h[byChange1h.length - 1].change1h),
-      ...topFields(byChange1h[0], byChange1h[0].change1h, byChange1h[byChange1h.length - 1], byChange1h[byChange1h.length - 1].change1h),
+      ...topFields(gainers, losers),
     };
   }).sort((a, b) => b.change_24h - a.change_24h);
 };
@@ -143,7 +230,7 @@ const buildNarrativesByLaunchpad = (pools) => {
 };
 
 const buildBondingRadar = (pools, now = Date.now()) => {
-  const bonding = pools
+  const bonding = dedupeByToken(pools)
     // Dead tokens are not bonding: down 90% or more on 1h, 6h or 24h
     // is excluded even when FDV is still under $100k. They belong on
     // the Rug Board, not here.
@@ -180,16 +267,18 @@ const buildBondingRadar = (pools, now = Date.now()) => {
 };
 
 const buildLaunchpadLeague = (pools, now = Date.now()) => {
+  const deduped = dedupeByToken(pools);
   const rows = Object.values(LAUNCHPADS).map(({ id, label }) => {
-    const cohort = pools.filter((p) => tagLaunchpad(p.dexId, p).id === id);
+    const cohort = deduped.filter((p) => tagLaunchpad(p.dexId, p).id === id);
     const c1 = groupChange(cohort, "1h");
     const c6 = groupChange(cohort, "6h");
     const c24 = groupChange(cohort, "24h");
     const tokens7d = new Set(
       cohort.filter((p) => p.createdAt && now - new Date(p.createdAt).getTime() <= SEVEN_DAYS_MS).map((p) => p.tokenAddress)
     ).size;
-    // Hot now: top gainer / loser are the highest / lowest 1h movers.
-    const byChange = [...cohort].sort((a, b) => b.change1h - a.change1h);
+    // Hot now: top gainers / losers are the highest / lowest 1h movers,
+    // up to 3 distinct tokens per side, never the same token twice.
+    const { gainers, losers } = selectTop3(cohort);
     return {
       id,
       label,
@@ -201,14 +290,7 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
       fdv_change_6h: c6.dollar,
       fdv_change_24h: c24.dollar,
       tokens_7d: tokens7d,
-      top_gainer: byChange.length ? fmtTop1h(byChange[0], byChange[0].change1h) : "none",
-      top_loser: byChange.length ? fmtTop1h(byChange[byChange.length - 1], byChange[byChange.length - 1].change1h) : "none",
-      ...(byChange.length
-        ? topFields(byChange[0], byChange[0].change1h, byChange[byChange.length - 1], byChange[byChange.length - 1].change1h)
-        : {
-            top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "",
-            top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "",
-          }),
+      ...topFields(gainers, losers),
     };
   });
   // Biggest loser only when a launchpad actually had tokens and
@@ -221,7 +303,7 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
 
 const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   const rugs = [];
-  for (const pool of pools) {
+  for (const pool of dedupeByToken(pools)) {
     // Dead on any timeframe (1h, 6h or 24h) at -90% or worse, not
     // just 24h: a token that fell 99% in the last hour is a rug
     // candidate now, even if its 24h change is only -50% so far.
@@ -271,4 +353,4 @@ const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   return rugs.sort((a, b) => b.value_destroyed - a.value_destroyed);
 };
 
-module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth, isDead, DEAD_DROP };
+module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth, isDead, DEAD_DROP, dedupeByToken, selectTop3 };
