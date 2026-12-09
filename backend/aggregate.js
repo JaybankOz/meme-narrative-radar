@@ -32,6 +32,27 @@ const BONDING_FDV_CAP = 100_000;
 
 const fdvAt = (fdvUsd, changePct) => fdvUsd / (1 + changePct / 100);
 const fmtTop = (pool, change) => `${pool.tokenSymbol || pool.token} ${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+// Top-token proof: the display string plus the real Solana mint (CA)
+// from CoinGecko, so the frontend can make it clickable and show the CA.
+// Never invented: every address comes from pool.tokenAddress.
+const topInfo = (pool, change) => ({
+  label: pool ? fmtTop(pool, change) : "none",
+  token: pool ? (pool.tokenSymbol || pool.token) : "",
+  tokenAddress: pool ? (pool.tokenAddress ?? "") : "",
+  poolAddress: pool ? (pool.poolAddress ?? "") : "",
+  imageUrl: pool ? (pool.imageUrl ?? "") : "",
+});
+
+const topFields = (gainerPool, gainerChange, loserPool, loserChange) => {
+  const g = topInfo(gainerPool, gainerChange);
+  const l = topInfo(loserPool, loserChange);
+  return {
+    top_gainer_token: g.token, top_gainer_address: g.tokenAddress,
+    top_gainer_pool: g.poolAddress, top_gainer_image: g.imageUrl,
+    top_loser_token: l.token, top_loser_address: l.tokenAddress,
+    top_loser_pool: l.poolAddress, top_loser_image: l.imageUrl,
+  };
+};
 
 const ageLabel = (createdAt, now) => {
   if (!createdAt) return "unknown";
@@ -84,6 +105,7 @@ const buildNarrativeBoard = (pools) => {
       tokens,
       top_gainer: fmtTop(byChange[0], byChange[0].change24h),
       top_loser: fmtTop(byChange[byChange.length - 1], byChange[byChange.length - 1].change24h),
+      ...topFields(byChange[0], byChange[0].change24h, byChange[byChange.length - 1], byChange[byChange.length - 1].change24h),
     };
   }).sort((a, b) => b.change_24h - a.change_24h);
 };
@@ -158,6 +180,12 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
       tokens_7d: tokens7d,
       top_gainer: byChange.length ? fmtTop(byChange[0], byChange[0].change24h) : "none",
       top_loser: byChange.length ? fmtTop(byChange[byChange.length - 1], byChange[byChange.length - 1].change24h) : "none",
+      ...(byChange.length
+        ? topFields(byChange[0], byChange[0].change24h, byChange[byChange.length - 1], byChange[byChange.length - 1].change24h)
+        : {
+            top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "",
+            top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "",
+          }),
     };
   });
   // Biggest loser only when a launchpad actually had tokens and

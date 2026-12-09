@@ -12,9 +12,9 @@
   // The three launchpads in scope, with no data yet. Used only as the
   // empty state, so the Launchpad League still lists its rows.
   const emptyLaunchpads = () => [
-    { id: "pump-fun", label: "Pump.fun", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none" },
-    { id: "raydium-launchlab", label: "Launchlab", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none" },
-    { id: "letsbonk-fun", label: "LetsBonk (letsbonk-fun)", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none" },
+    { id: "pump-fun", label: "Pump.fun", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
+    { id: "raydium-launchlab", label: "Launchlab", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
+    { id: "letsbonk-fun", label: "LetsBonk (letsbonk-fun)", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none", top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "", top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "" },
   ];
 
   const emptySnapshot = (error) => ({
@@ -45,6 +45,7 @@
   };
 
   let data = emptySnapshot();
+  let currentCa = "";
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -166,6 +167,21 @@
       img.onerror = () => img.remove();
       detailToken.prepend(img);
     }
+    // Contract address (CA) proof: full mint address from CoinGecko,
+    // with a copy button and links to verify it elsewhere. Never invented.
+    currentCa = row.tokenAddress ?? "";
+    const caEl = $("#detail-ca");
+    if (caEl) caEl.textContent = currentCa ? `Contract address (CA): ${currentCa}` : "Contract address (CA): none yet";
+    const copyCa = $("#copy-ca");
+    if (copyCa) copyCa.disabled = !currentCa;
+    const linksEl = $("#detail-links");
+    if (linksEl) {
+      const links = [];
+      if (currentCa) links.push(`<a href="https://solscan.io/token/${encodeURIComponent(currentCa)}" target="_blank" rel="noopener">Solscan</a>`);
+      if (row.poolAddress) links.push(`<a href="https://www.geckoterminal.com/solana/pools/${encodeURIComponent(row.poolAddress)}" target="_blank" rel="noopener">GeckoTerminal pool</a>`);
+      if (currentCa) links.push(`<a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noopener">CoinGecko</a>`);
+      linksEl.innerHTML = links.join(" · ");
+    }
     $("#detail-narrative").textContent = `Narrative: ${row.narrative ?? "none yet"}`;
     $("#detail-launchpad").textContent = `Launchpad: ${row.launchpad_label ?? row.launchpad ?? "none yet"}`;
     $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
@@ -174,8 +190,45 @@
     renderDetailChart(row);
   };
 
+  // Find a top gainer / top loser token (Narrative / Launchpad boards)
+  // by its contract address or symbol. Returns a minimal row the
+  // detail view can show, then /api/token/<address> fills in the rest.
+  const findTopToken = (name) => {
+    const needle = String(name).toUpperCase();
+    const rows = [];
+    const allNarratives = [
+      ...(data.narratives ?? []),
+      ...Object.values(data.narrativesByLaunchpad ?? {}).flat(),
+    ];
+    for (const n of allNarratives) {
+      for (const kind of ["gainer", "loser"]) {
+        const addr = kind === "gainer" ? n.top_gainer_address : n.top_loser_address;
+        const token = kind === "gainer" ? n.top_gainer_token : n.top_loser_token;
+        if (!addr) continue;
+        if (addr.toUpperCase() === needle || String(token).toUpperCase() === needle) {
+          rows.push({ token, tokenName: token, tokenAddress: addr, poolAddress: kind === "gainer" ? n.top_gainer_pool : n.top_loser_pool, imageUrl: kind === "gainer" ? n.top_gainer_image : n.top_loser_image, narrative: n.name, launchpad: "none yet", launchpad_label: "none yet" });
+        }
+      }
+    }
+    for (const r of data.launchpads ?? []) {
+      for (const kind of ["gainer", "loser"]) {
+        const addr = kind === "gainer" ? r.top_gainer_address : r.top_loser_address;
+        const token = kind === "gainer" ? r.top_gainer_token : r.top_loser_token;
+        if (!addr) continue;
+        if (addr.toUpperCase() === needle || String(token).toUpperCase() === needle) {
+          rows.push({ token, tokenName: token, tokenAddress: addr, poolAddress: kind === "gainer" ? r.top_gainer_pool : r.top_loser_pool, imageUrl: kind === "gainer" ? r.top_gainer_image : r.top_loser_image, narrative: "none yet", launchpad: r.id, launchpad_label: r.label });
+        }
+      }
+    }
+    return rows[0] ?? null;
+  };
+
   const openTokenDetail = async (name) => {
-    const t = [...(data.bonding ?? []), ...(data.rugs ?? [])].find((x) => x.token === name);
+    const needle = String(name).toUpperCase();
+    const t = [...(data.bonding ?? []), ...(data.rugs ?? [])].find((x) => String(x.token).toUpperCase() === needle
+      || String(x.tokenAddress ?? "").toUpperCase() === needle
+      || String(x.poolAddress ?? "").toUpperCase() === needle)
+      ?? findTopToken(name);
     const detail = $("#token-detail");
     detail.hidden = false;
     detail.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -203,6 +256,13 @@
       ? await fetch(`/api/token/${encodeURIComponent(name)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
       : null;
     if (!live) {
+      currentCa = "";
+      const caEl = $("#detail-ca");
+      if (caEl) caEl.textContent = "Contract address (CA): none yet";
+      const copyCa = $("#copy-ca");
+      if (copyCa) copyCa.disabled = true;
+      const linksEl = $("#detail-links");
+      if (linksEl) linksEl.innerHTML = "";
       $("#detail-token").textContent = `Token: ${name} (not found)`;
       $("#detail-narrative").textContent = "Narrative: none yet";
       $("#detail-launchpad").textContent = "Launchpad: none yet";
@@ -263,7 +323,15 @@
 
     const tokenBtn = e.target.closest("button.token-btn");
     if (tokenBtn) {
-      openTokenDetail(tokenBtn.dataset.token);
+      openTokenDetail(tokenBtn.dataset.tokenAddress || tokenBtn.dataset.token);
+      return;
+    }
+
+    const copyCaBtn = e.target.closest("#copy-ca");
+    if (copyCaBtn && currentCa) {
+      navigator.clipboard?.writeText(currentCa).catch(() => {});
+      copyCaBtn.textContent = "Copied";
+      setTimeout(() => { copyCaBtn.textContent = "Copy CA"; }, 1500);
       return;
     }
 

@@ -1,0 +1,65 @@
+// backend/test-ca.js - Contract address (CA) proof test.
+// Top gainer / top loser must carry the real Solana mint address from
+// CoinGecko, never an invented one. Run: node backend/test-ca.js
+const { buildNarrativeBoard, buildLaunchpadLeague } = require("./aggregate");
+
+const now = Date.now();
+const pool = (over) => ({
+  poolId: "solana_x", poolAddress: "addr", tokenAddress: "tok", token: "T", tokenName: "T",
+  tokenSymbol: "T", dexId: "pump-fun", priceUsd: 0.00001, fdvUsd: 10_000, reserveUsd: 1_000,
+  createdAt: new Date(now - 3_600_000).toISOString(), change1h: 0, change6h: 0, change24h: 0,
+  volume1h: 0, volume6h: 0, volume24h: 0, buys24h: 0, sells24h: 0, imageUrl: "https://example.invalid/img.png", ...over,
+});
+
+const pools = [
+  pool({ tokenAddress: "DogMintAddress11111111111111111111111111", tokenName: "Dogecoin", tokenSymbol: "DOGE", fdvUsd: 60_000, change24h: 100, poolAddress: "addr1" }),
+  pool({ tokenAddress: "RugMintAddress22222222222222222222222222", tokenName: "Rug Dog", tokenSymbol: "RUGDOG", fdvUsd: 1_000, change24h: -96, poolAddress: "addr3" }),
+];
+
+let failures = 0;
+const check = (label, ok) => { if (!ok) { failures += 1; console.log(`FAIL ${label}`); } };
+const looksLikeAddress = (v) => /^[A-Za-z0-9]{32,44}$/.test(v ?? "");
+
+const narratives = buildNarrativeBoard(pools);
+const dog = narratives.find((n) => n.name === "Dog");
+check("Dog top gainer label DOGE", dog.top_gainer.startsWith("DOGE"));
+check("Dog top gainer address is the DOGE mint", dog.top_gainer_address === "DogMintAddress11111111111111111111111111");
+check("Dog top gainer address looks like a Solana address", looksLikeAddress(dog.top_gainer_address));
+check("Dog top gainer token DOGE", dog.top_gainer_token === "DOGE");
+check("Dog top gainer pool addr1", dog.top_gainer_pool === "addr1");
+check("Dog top gainer image passes through", dog.top_gainer_image === "https://example.invalid/img.png");
+check("Dog top loser address is the RUGDOG mint", dog.top_loser_address === "RugMintAddress22222222222222222222222222");
+check("Dog top loser token RUGDOG", dog.top_loser_token === "RUGDOG");
+
+const { rows } = buildLaunchpadLeague(pools, now);
+const pump = rows.find((r) => r.id === "pump-fun");
+check("Pump.fun top gainer address is the DOGE mint", pump.top_gainer_address === "DogMintAddress11111111111111111111111111");
+check("Pump.fun top loser address is the RUGDOG mint", pump.top_loser_address === "RugMintAddress22222222222222222222222222");
+const empty = buildLaunchpadLeague([], now).rows.find((r) => r.id === "pump-fun");
+check("Empty launchpad top gainer is none with no address", empty.top_gainer === "none" && empty.top_gainer_address === "");
+
+// --- Frontend render check (Node stub for window, no browser) ---
+const fs = require("node:fs");
+const vm = require("node:vm");
+const sandbox = { window: { MNR: { format: {
+  fmtPct: (n) => `${n >= 0 ? "+" : ""}${Number(n).toFixed(1)}%`,
+  fmtSignedUsd: (n) => `${n >= 0 ? "+" : "-"}$${Math.abs(n)}`,
+  fmtUsd: (n) => `$${n}`,
+  fmtPrice: (n) => `$${n}`,
+  pctClass: (n) => (n >= 0 ? "gain" : "loss"),
+} } }, console };
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(`${__dirname}/../js/render.js`, "utf8"), sandbox);
+const R = sandbox.window.MNR.render;
+const narrHtml = R.narratives({ narratives: [dog] }, "24h", { key: "change", dir: "desc" }, "all");
+check("Narrative top gainer renders as a button with the CA", narrHtml.includes('data-token="DogMintAddress11111111111111111111111111"') && narrHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
+check("Narrative top loser renders as a button with the CA", narrHtml.includes('data-token="RugMintAddress22222222222222222222222222"'));
+const lpHtml = R.launchpads({ launchpads: [pump] }, "24h", { key: "change", dir: "desc" });
+check("Launchpad top gainer renders as a button with the CA", lpHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
+const noneHtml = R.launchpads({ launchpads: [empty] }, "24h", { key: "change", dir: "desc" });
+check("Empty launchpad top gainer renders plain none, not a button", noneHtml.includes(">none<") && !noneHtml.includes("data-token-address"));
+const bondHtml = R.bonding({ bonding: [{ token: "DOGE", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.00001, fdv: 60000, liquidity: 9000, change_1h: 80, change_6h: 200, change_24h: 100, volume_24h: 48000, bonding_progress: 60, age: "35m" }] }, "24h", "all", { key: "change_24h", dir: "desc" }, { page: 1, pageSize: 10 });
+check("Bonding token renders as a button with the CA", bondHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
+
+console.log(`CA test: ${failures} failures.`);
+if (failures) process.exit(1);

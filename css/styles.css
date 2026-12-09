@@ -398,3 +398,13 @@ tbody tr:last-child td {
   height: auto;
   display: block;
 }
+
+/* Token Detail contract address: full CA must wrap, never overflow. */
+#detail-ca {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+#detail-links a {
+  margin-inline: 0.4rem;
+}

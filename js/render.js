@@ -7,13 +7,28 @@
   // <img> is removed and only the token name / initial shows.
   // Never a fake logo, never a broken image icon.
   const escAttr = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const tokenCell = (token, imageUrl) => {
+  const tokenCell = (token, imageUrl, address) => {
     const label = String(token ?? "");
     const initial = label.charAt(0).toUpperCase() || "?";
     const media = imageUrl
       ? `<img class="token-img" src="${escAttr(imageUrl)}" alt="" loading="lazy" onerror="this.remove()">`
       : `<span class="token-initial" aria-hidden="true">${initial}</span>`;
-    return `<button type="button" class="token-btn" data-token="${escAttr(label)}"><span class="token-cell-inner">${media}<span>${label}</span></span></button>`;
+    // data-token is the contract address when we have one (the CA the
+    // user can verify), otherwise the token symbol. data-token-address
+    // always carries the CA when known.
+    const key = address || label;
+    const addrAttr = address ? ` data-token-address="${escAttr(address)}"` : "";
+    return `<button type="button" class="token-btn" data-token="${escAttr(key)}"${addrAttr}><span class="token-cell-inner">${media}<span>${label}</span></span></button>`;
+  };
+
+  // Top gainer / top loser cell: clickable when the backend supplied a
+  // real contract address, plain text when it is "none" or has no CA.
+  const topCell = (row, kind) => {
+    const label = kind === "gainer" ? row.top_gainer : row.top_loser;
+    const address = kind === "gainer" ? row.top_gainer_address : row.top_loser_address;
+    const imageUrl = kind === "gainer" ? row.top_gainer_image : row.top_loser_image;
+    if (!label || label === "none" || !address) return label ?? "none";
+    return tokenCell(label, imageUrl, address);
   };
 
   // Pagination helper, reusable for any board. Returns the page slice
@@ -86,7 +101,7 @@
         (r) => `<tr><td>${r.name}</td>` +
           `<td class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
           `<td class="${F.pctClass(r[dollarKey])}">${F.fmtSignedUsd(r[dollarKey])}</td>` +
-          `<td>${r.tokens}</td><td>${r.top_gainer}</td><td>${r.top_loser}</td></tr>`
+          `<td>${r.tokens}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td></tr>`
       )
       .join("");
   };
@@ -99,7 +114,7 @@
     if (!rows.length) return `<tr><td colspan="11">No tokens for this launchpad yet.</td></tr>`;
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl)}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
           `<td>${r.launchpad_label}</td>` +
           `<td>${F.fmtPrice(r.price)}</td>` +
           `<td>${F.fmtUsd(r.fdv)}</td>` +
@@ -132,7 +147,7 @@
         (r) => `<tr><td>${r.label}</td>` +
           `<td class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
           `<td class="${F.pctClass(r[fdvKey])}">${F.fmtSignedUsd(r[fdvKey])}</td>` +
-          `<td>${r.tokens_7d.toLocaleString("en-US")}</td><td>${r.top_gainer}</td><td>${r.top_loser}</td></tr>`
+          `<td>${r.tokens_7d.toLocaleString("en-US")}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td></tr>`
       )
       .join("");
   };
@@ -149,7 +164,7 @@
     if (!rows.length) return `<tr><td colspan="7">No suspected rugs for this launchpad yet.</td></tr>`;
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl)}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
           `<td>${r.launchpad_label}</td>` +
           `<td class="loss">${F.fmtPct(r[key])}</td>` +
           `<td>${F.fmtUsd(r.value_destroyed)}</td>` +
