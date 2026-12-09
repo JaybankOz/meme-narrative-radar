@@ -61,10 +61,12 @@ const sandbox = { window: { MNR: { format: {
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(`${__dirname}/../js/render.js`, "utf8"), sandbox);
 const R = sandbox.window.MNR.render;
-const narrHtml = R.narratives({ narratives: [dog] }, "24h", { key: "change", dir: "desc" }, "all");
+// Flat Narrative Board: one row per token. The DOGE row carries
+// its CA as a clickable button; RUGDOG is not in the flat list,
+// so it must never render here.
+const narrHtml = R.narratives({ narratives_tokens: [{ token: "DOGE", tokenName: "Dogecoin", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "https://example.invalid/img.png", narrative: "Dog", change1h: 80, price: 0.00001, fdv: 60_000, liquidity: 9_000 }] }, "24h", { key: "change1h", dir: "desc" }, "all");
 check("Narrative top gainer renders as a button with the CA", narrHtml.includes('data-token="DogMintAddress11111111111111111111111111"') && narrHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
-// Top losers are scrapped from the frontend: RUGDOG is still a
-// top loser in the backend data, but it must never render here.
+check("Narrative flat row shows its narrative next to the token", narrHtml.includes(">Dog<"));
 check("Narrative top loser is not rendered", !narrHtml.includes('data-token="RugMintAddress22222222222222222222222222"') && !narrHtml.includes("RUGDOG"));
 const lpHtml = R.launchpads({ launchpads: [pump] }, "24h", { key: "change", dir: "desc" });
 check("Launchpad top gainer renders as a button with the CA", lpHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));

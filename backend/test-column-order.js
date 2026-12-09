@@ -1,5 +1,6 @@
-// backend/test-column-order.js - Narrative / Launchpad tokens on the left.
-// Test data only: hand-built rows, never served to users.
+// backend/test-column-order.js - Narrative Board flat token list.
+// One row per token, Token first, Narrative next to it. Test data
+// only: hand-built rows, never served to users.
 // Run: node backend/test-column-order.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,21 +21,35 @@ const check = (label, ok) => { if (!ok) { failures += 1; console.log(`FAIL ${lab
 // Cell order is read back from the rendered row HTML, in order.
 const cellTexts = (html) => [...html.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
 
-const narratives = [{
-  name: "Dog", change_1h: 1, change_6h: 2, change_24h: 3,
-  dollar_1h: 100, dollar_6h: 200, dollar_24h: 300, tokens: 5,
-  top_gainer: "DOGE +80.0% (1h)", top_gainer_token: "DOGE", top_gainer_address: "DogMintAddress11111111111111111111111111", top_gainer_pool: "addr1", top_gainer_image: "",
-  top_loser: "RUGDOG -40.0% (1h)", top_loser_token: "RUGDOG", top_loser_address: "RugMintAddress1111111111111111111111111", top_loser_pool: "addr2", top_loser_image: "",
-}];
-const narrHtml = render.narratives({ narratives }, "24h", { key: "change", dir: "desc" }, "all");
-const narrCells = cellTexts(narrHtml);
-check("Narrative row order is Narrative, Top gainers, Change, Dollar, Tokens",
-  narrCells.length === 5 && narrCells[0] === "Dog" && narrCells[1].includes("DOGE") &&
-  narrCells[2].includes("3.0%") && narrCells[3].includes("300") && narrCells[4] === "5");
-check("Narrative top gainer is a clickable token button with its CA",
-  narrHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
-check("Narrative row has no top loser cell: RUGDOG is not rendered",
-  !narrHtml.includes("RUGDOG") && !narrHtml.includes("RugMintAddress1111111111111111111111111"));
+// Flat Narrative Board: one row per token, never 3 tokens stacked
+// in one cell. Columns: Token | Narrative | 1h change | Price | FDV | Liquidity.
+const narrativesTokens = [
+  { token: "DOGE", tokenName: "Dogecoin", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", narrative: "Dog", change1h: 80, price: 0.00001, fdv: 60_000, liquidity: 9_000 },
+  { token: "kittylick", tokenName: "kittylick Cat", tokenAddress: "KittyMintAddress11111111111111111111111", poolAddress: "addr2", imageUrl: "", narrative: "Cat", change1h: 337.9, price: 0.003, fdv: 80_000, liquidity: 16_000 },
+];
+const narrHtml = render.narratives({ narratives_tokens: narrativesTokens }, "24h", { key: "change1h", dir: "desc" }, "all");
+const narrRows = [...narrHtml.matchAll(/<tr>(.*?)<\/tr>/gs)].map((m) => cellTexts(m[0]));
+check("Narrative Board has one row per token, 2 rows for 2 tokens", narrRows.length === 2);
+check("Narrative row order is Token, Narrative, 1h change, Price, FDV, Liquidity",
+  narrRows[0].length === 6 && narrRows[0][0].includes("kittylick") && narrRows[0][1] === "Cat" &&
+  narrRows[0][2].includes("337.9%") && narrRows[0][3].includes("0.003") && narrRows[0][4].includes("80,000") && narrRows[0][5].includes("16,000"));
+check("Narrative second row is the Dog token, with Dog as its narrative",
+  narrRows[1][0].includes("DOGE") && narrRows[1][1] === "Dog");
+check("Narrative token is a clickable button with its CA",
+  narrHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"') &&
+  narrHtml.includes('data-token-address="KittyMintAddress11111111111111111111111"'));
+check("Narrative row has no stacked tokens: each cell holds one token only",
+  !narrHtml.includes("<br>") && narrRows.every((cells) => cells[0].split(" ").filter(Boolean).length <= 1 || cells[0].includes("kittylick")));
+check("Narrative Board sorts by 1h change descending by default: hottest first",
+  narrHtml.indexOf("kittylick") < narrHtml.indexOf("DOGE"));
+// Sorting still works on the other columns.
+const sortedByFdv = render.narratives({ narratives_tokens: narrativesTokens }, "24h", { key: "fdv", dir: "desc" }, "all");
+check("Sort by FDV still puts the higher FDV first", sortedByFdv.indexOf("kittylick") < sortedByFdv.indexOf("DOGE"));
+const sortedByToken = render.narratives({ narratives_tokens: narrativesTokens }, "24h", { key: "token", dir: "asc" }, "all");
+check("Sort by Token still puts DOGE before kittylick", sortedByToken.indexOf("DOGE") < sortedByToken.indexOf("kittylick"));
+// Empty flat list: no gainers yet, never a grouped row.
+const emptyHtml = render.narratives({ narratives_tokens: [] }, "24h", { key: "change1h", dir: "desc" }, "all");
+check("Empty flat Narrative Board shows No gainers yet", emptyHtml.includes("No gainers yet"));
 
 const launchpads = [{
   id: "pump-fun", label: "Pump.fun", change_1h: 1, change_6h: 2, change_24h: 3,
@@ -58,19 +73,12 @@ const headerOrder = (sectionId) => {
   const section = indexHtml.split(`id="${sectionId}"`)[1].split("</thead>")[0];
   return [...section.matchAll(/data-sort="([^"]+)"/g)].map((m) => m[1]);
 };
-check("Narrative headers are name, top_gainer, change, dollar, tokens",
-  JSON.stringify(headerOrder("narrative-board")) === JSON.stringify(["name", "top_gainer", "change", "dollar", "tokens"]));
+check("Narrative headers are token, narrative, change1h, price, fdv, liquidity",
+  JSON.stringify(headerOrder("narrative-board")) === JSON.stringify(["token", "narrative", "change1h", "price", "fdv", "liquidity"]));
 check("Launchpad headers are label, top_gainer, change, fdv_change, tokens_7d",
   JSON.stringify(headerOrder("launchpad-league")) === JSON.stringify(["label", "top_gainer", "change", "fdv_change", "tokens_7d"]));
 check("No Top losers header anywhere in index.html",
   !indexHtml.includes("Top loser") && !indexHtml.includes("top_loser"));
-
-// Sorting still works on the moved columns.
-const sorted = render.narratives({ narratives: [
-  { ...narratives[0], name: "Cat", top_gainer: "CAT +10.0% (1h)" },
-  { ...narratives[0], name: "Dog", top_gainer: "DOGE +80.0% (1h)" },
-] }, "24h", { key: "top_gainer", dir: "desc" }, "all");
-check("Sort by top_gainer still puts the highest 1h gainer first", sorted.indexOf("Dog") < sorted.indexOf("Cat"));
 
 console.log(`Column order test: ${failures} failures.`);
 if (failures) process.exit(1);

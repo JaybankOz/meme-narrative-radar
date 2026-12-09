@@ -222,14 +222,15 @@ check("Outlier +20,000% 1h is skipped: top gainer is NORMDOG +5%", outDog.top_ga
 check("Outlier +20,000% 1h is not in top_gainers", !outDog.top_gainers.some((g) => g.tokenAddress === "out1"));
 check("Outlier dollar_24h is finite and capped (under $100,000)", Number.isFinite(outDog.dollar_24h) && Math.abs(outDog.dollar_24h) < 100_000);
 
-// Single-token narrative: FRUG alone. It is the gainer only; the
-// loser is an em dash, not the same token again.
+// Single-token narrative: FRUG alone, at exactly 0.0% in 1h.
+// A flat 0.0% token is NOT a gainer: top_gainers is empty and
+// top_gainer is "none". The loser is an em dash, not FRUG again.
 const singlePools = [
   pool({ tokenAddress: "frug1", poolAddress: "addrFrug", tokenName: "Froggy Frug", tokenSymbol: "FRUG", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
 ];
 const frug = buildNarrativeBoard(singlePools).find((n) => n.name === "Frog");
-check("Single-token Frog top gainer is FRUG", frug.top_gainer.startsWith("FRUG"));
-check("Single-token Frog top loser is an em dash, not FRUG again", frug.top_loser === "\u2014" && frug.top_losers.length === 0 && frug.top_gainers.length === 1);
+check("Single-token Frog at 0.0%: top gainer is none, not FRUG", frug.top_gainer === "none" && frug.top_gainers.length === 0);
+check("Single-token Frog top loser is an em dash, not FRUG again", frug.top_loser === "\u2014" && frug.top_losers.length === 0);
 
 // Top 3: a narrative with 5 distinct tokens must show 3 gainers and
 // 2 losers (5 distinct tokens, no overlap), sorted by 1h change.
@@ -330,6 +331,56 @@ const bonkDog = buildNarrativeBoard(bonkPools).find((n) => n.name === "Dog");
 check("bonk appears only once in Dog top losers", bonkDog.top_losers.filter((l) => l.token.toLowerCase() === "bonk").length === 1);
 check("bonk kept is the -23.8% entry, not -20.3%", bonkDog.top_losers.find((l) => l.token.toLowerCase() === "bonk")?.change1h === -23.8);
 check("bonk losers are bonk and LOSE1 only (no backfill from the gainers list)", bonkDog.top_losers.map((l) => l.token.toLowerCase()).join(",") === "bonk,lose1");
+
+// --- Flat 0% tokens are never top gainers (screenshot, 09 Dec) ---
+// Live: Cat Pluto +0.0%, AI ACT:A +0.0%, Political ELONHOUSE and
+// BO +0.0%, Celebrity Starhog +0.0%. A token at exactly 0.0% in
+// 1h is flat, not gaining. Gainers must be change1h > 0 only, with
+// no backfill from 0% or negative tokens to reach 3.
+const { buildNarrativeTokens } = require("./aggregate");
+const flatPools = [
+  pool({ tokenAddress: "flatGain1", poolAddress: "addrFlat1", tokenName: "Gain Dog", tokenSymbol: "GAINER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 20, change6h: 10, change24h: 20, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "flatGain2", poolAddress: "addrFlat2", tokenName: "Gain Two Dog", tokenSymbol: "GAINER2", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 5, change6h: 5, change24h: 5, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "flatZero", poolAddress: "addrFlat3", tokenName: "Flat Dog", tokenSymbol: "FLAT", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "flatLose", poolAddress: "addrFlat4", tokenName: "Lose Dog", tokenSymbol: "LOSER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -10, change6h: -5, change24h: -10, createdAt: new Date(now - h).toISOString() }),
+];
+const flatDog = buildNarrativeBoard(flatPools).find((n) => n.name === "Dog");
+check("Flat 0%: top gainers are +20% and +5% only, never the 0% token", flatDog.top_gainers.map((g) => g.token).join(",") === "GAINER,GAINER2");
+check("Flat 0%: FLAT token is never a top gainer", !flatDog.top_gainers.some((g) => g.token === "FLAT"));
+check("Flat 0%: no backfill with the 0% or -10% token to reach 3", flatDog.top_gainers.length === 2);
+// All flat or negative: no gainers at all, top_gainer is "none".
+const allFlatPools = [
+  pool({ tokenAddress: "afZero", poolAddress: "addrAf1", tokenName: "Flat Dog", tokenSymbol: "FLAT", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "afNeg", poolAddress: "addrAf2", tokenName: "Down Dog", tokenSymbol: "DOWN", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -10, change6h: -5, change24h: -10, createdAt: new Date(now - h).toISOString() }),
+];
+const allFlatDog = buildNarrativeBoard(allFlatPools).find((n) => n.name === "Dog");
+check("All flat/negative: top_gainers is empty and top_gainer is none", allFlatDog.top_gainers.length === 0 && allFlatDog.top_gainer === "none");
+// Launchpad League: the same >0 rule. A 0% token is not a gainer there either.
+const flatLeague = buildLaunchpadLeague(flatPools, now).rows.find((r) => r.id === "pump-fun");
+check("Launchpad flat 0%: top gainers are +20% and +5% only", flatLeague.top_gainers.map((g) => g.token).join(",") === "GAINER,GAINER2");
+
+// --- Flat Narrative Board: one row per token, top 20 gainers ---
+// HDG +237.3% and TWO +237.3% look identical in the screenshot but
+// are different addresses: both are legitimate separate gainers and
+// must NOT be merged. A 0.0% Cat token (Pluto) and a dead token
+// (-99%) must not appear. Each row carries its narrative, price,
+// FDV and liquidity, and the list is sorted hottest first.
+const flatBoardPools = [
+  pool({ tokenAddress: "87o6QRRW1111111111111111111111111111", poolAddress: "addrHdg", tokenName: "HDG Token", tokenSymbol: "HDG", fdvUsd: 100_000, reserveUsd: 20_000, priceUsd: 0.001, change1h: 237.3, change6h: 100, change24h: 100, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "7jHGjfwe2222222222222222222222222222", poolAddress: "addrTwo", tokenName: "TWO Token", tokenSymbol: "TWO", fdvUsd: 90_000, reserveUsd: 18_000, priceUsd: 0.002, change1h: 237.3, change6h: 100, change24h: 100, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "kitty1111111111111111111111111111111", poolAddress: "addrKitty", tokenName: "kittylick Cat", tokenSymbol: "kittylick", fdvUsd: 80_000, reserveUsd: 16_000, priceUsd: 0.003, change1h: 337.9, change6h: 100, change24h: 100, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "pluto111111111111111111111111111111", poolAddress: "addrPluto", tokenName: "Pluto Cat", tokenSymbol: "Pluto", fdvUsd: 70_000, reserveUsd: 14_000, priceUsd: 0.004, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "dead1111111111111111111111111111111", poolAddress: "addrDeadFlat", tokenName: "Dead Dog", tokenSymbol: "DEAD", fdvUsd: 60_000, reserveUsd: 12_000, priceUsd: 0.005, change1h: -99, change6h: -99, change24h: -99, createdAt: new Date(now - h).toISOString() }),
+];
+const flatRows = buildNarrativeTokens(flatBoardPools);
+check("Flat board: 3 rows, one per positive token", flatRows.length === 3);
+check("Flat board: sorted hottest first, kittylick +337.9% first", flatRows[0].token === "kittylick" && flatRows[0].change1h === 337.9);
+check("Flat board: HDG and TWO both kept, identical +237.3% but different addresses", flatRows.filter((r) => r.token === "HDG" || r.token === "TWO").length === 2);
+check("Flat board: flat Pluto +0.0% is not a row", !flatRows.some((r) => r.token === "Pluto"));
+check("Flat board: dead DEAD -99% is not a row", !flatRows.some((r) => r.token === "DEAD"));
+check("Flat board: Cat row carries its narrative and its price / FDV / liquidity", flatRows[0].narrative === "Cat" && flatRows[0].price === 0.003 && flatRows[0].fdv === 80_000 && flatRows[0].liquidity === 16_000);
+check("Flat board: every row has a real contract address", flatRows.every((r) => /^[A-Za-z0-9]{32,44}$/.test(r.tokenAddress)));
+check("Flat board: at most 20 rows", buildNarrativeTokens([...Array(25)].map((_, i) => pool({ tokenAddress: `t${i}111111111111111111111111111111`, poolAddress: `addrT${i}`, tokenName: `Token Dog ${i}`, tokenSymbol: `TOK${i}`, fdvUsd: 10_000, reserveUsd: 1_000, change1h: 100 - i, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }))).length === 20);
 
 
 console.log(`Stage 7 test: ${failures} failures.`);

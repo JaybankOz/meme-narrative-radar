@@ -114,14 +114,14 @@ const topInfo = (pool, change) => ({
   change1h: pool ? change : 0,
 });
 
-// Top 3 gainers and top 3 losers, from deduplicated tokens sorted by
-// 1h change. Outlier 1h moves (unreliable1h) are skipped for ranking.
-// Dead tokens are skipped too: a token down 90% or more on any
-// timeframe is a rug, not a top loser. It belongs on the Rug Board,
-// and it must never show as a Narrative / Launchpad top loser (or
-// gainer) as well. The narrative Change / Dollar move still includes
-// dead tokens (they are part of the narrative's day), capped so one
-// bad pool cannot skew the total; only the top-3 ranking excludes them.
+// Top gainers are HOT NOW and strictly positive: a token at
+// exactly 0.0% in 1h is flat, not a gainer, and must never show as
+// one (live: Cat Pluto +0.0%, AI ACT:A +0.0%, Political ELONHOUSE
+// and BO +0.0%, Celebrity Starhog +0.0%). Gainers are filtered to
+// change1h > 0 only, with no backfill from 0% or negative tokens:
+// a narrative with 1 or 2 positive gainers shows only those, and
+// a narrative with none shows top_gainers [] and top_gainer "none".
+// Dead tokens and unreliable 1h moves are skipped as before.
 // If fewer than 3 non-dead losers remain, show only those, never
 // backfill with a dead token. If none remain, losers is [].
 // One symbol per row: a symbol (case-insensitive, tokenSymbol ||
@@ -223,6 +223,12 @@ const selectTop3 = (pools) => {
     }
   }
   const sortedLosers = [...losers].sort((a, b) => a.change1h - b.change1h);
+  // Flat 0% fix: gainers must be strictly positive. Filter after
+  // the partition / symbol dedupe above, so a 0.0% token that landed
+  // in the top 3 by rank is dropped, never backfilled with a 0% or
+  // negative token, and a narrative with no positive token ends up
+  // with gainers [] (top_gainer "none" via topFields).
+  gainers = gainers.filter((p) => p.change1h > 0);
   const symbolCounts = {};
   for (const p of [...gainers, ...sortedLosers]) {
     const k = symbolKey(p);
@@ -325,6 +331,64 @@ const buildNarrativeBoard = (pools) => {
       ...topFields(gainers, losers, tokens > 0),
     };
   }).sort((a, b) => b.change_24h - a.change_24h);
+};
+
+// Flat Narrative Board: NOT grouped by narrative. Each row is ONE
+// token, the top gainers only. Tokens are not grouped into one row
+// just because they share a narrative (e.g. Cat): the narrative is
+// a column next to the token, aligned with that token.
+// Rules, shared with the grouped board: deduped by tokenAddress
+// (highest-liquidity pool), change1h strictly > 0 (a flat 0.0%
+// token is not a gainer), no dead tokens (-90%+ on any timeframe),
+// no unreliable 1h moves (> +10,000%), one symbol per list
+// (HDG +237.3% and TWO +237.3% are different symbols / addresses,
+// so both stay; two mints sharing one symbol keep only the higher
+// 1h change). Sorted by 1h change descending, hottest first,
+// regardless of narrative. Top 20 maximum, fewer when fewer
+// positive gainers exist. Each entry carries everything the
+// frontend row needs: token, CA, pool, image, narrative,
+// launchpad, 1h change, price, FDV, liquidity.
+const buildNarrativeTokens = (pools, limit = 20) => {
+  const seenSymbols = new Set();
+  return dedupeByToken(pools)
+    .filter((p) => !p.unreliable1h && !isDead(p) && p.change1h > 0)
+    .sort((a, b) => b.change1h - a.change1h)
+    .filter((p) => {
+      const k = symbolKey(p);
+      if (!k || seenSymbols.has(k)) return false;
+      seenSymbols.add(k);
+      return true;
+    })
+    .slice(0, limit)
+    .map((p) => {
+      const launchpad = tagLaunchpad(p.dexId, p);
+      return {
+        token: p.tokenSymbol || p.token,
+        tokenName: p.tokenName,
+        tokenAddress: p.tokenAddress,
+        poolAddress: p.poolAddress,
+        imageUrl: p.imageUrl ?? "",
+        narrative: tagNarrative(p.tokenName, p.tokenSymbol, p.categories ?? []),
+        launchpad: launchpad.id,
+        launchpad_label: launchpad.label,
+        change1h: p.change1h,
+        change_1h: p.change1h,
+        price: p.priceUsd,
+        fdv: p.fdvUsd,
+        liquidity: p.reserveUsd,
+      };
+    });
+};
+
+// Flat Narrative Board per launchpad, same top-20 positive-gainer
+// list recomputed from that launchpad's pools only. "all" is the
+// overall flat list.
+const buildNarrativeTokensByLaunchpad = (pools, limit = 20) => {
+  const map = { all: buildNarrativeTokens(pools, limit) };
+  for (const { id } of Object.values(LAUNCHPADS)) {
+    map[id] = buildNarrativeTokens(pools.filter((p) => tagLaunchpad(p.dexId, p).id === id), limit);
+  }
+  return map;
 };
 
 // Narrative Board per launchpad, recomputed from that launchpad's
@@ -467,4 +531,4 @@ const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   return rugs.sort((a, b) => b.value_destroyed - a.value_destroyed);
 };
 
-module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth, isDead, DEAD_DROP, dedupeByToken, selectTop3 };
+module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildNarrativeTokens, buildNarrativeTokensByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth, isDead, DEAD_DROP, dedupeByToken, selectTop3 };

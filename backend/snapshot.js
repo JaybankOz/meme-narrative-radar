@@ -8,10 +8,14 @@
 // Snapshot shape (matches js/render.js):
 //   { updated, updatedAt, source: "live" | "error", cached, error?,
 //     sources: [{label, count, status}], poolCount,
-//     narratives, narrativesByLaunchpad, bonding, launchpads, rugs, biggestLoser }
-// narratives is the overall ("all") board; narrativesByLaunchpad holds
+//     narratives, narrativesByLaunchpad, narratives_tokens,
+//     narrativesTokensByLaunchpad, bonding, launchpads, rugs, biggestLoser }
+// narratives is the overall ("all") grouped board; narrativesByLaunchpad holds
 // the same board recomputed per launchpad, so the frontend filter can
-// show a different Narrative Board per launchpad.
+// show a different Narrative Board per launchpad. narratives_tokens
+// is the flat Narrative Board: one row per token, top 20 positive
+// gainers only, each with its narrative as a column; the frontend
+// renders that, not the grouped board.
 // sources records, per CoinGecko call, how many pools it returned and
 // whether it failed (e.g. 401 without a key). A dex source returning
 // 0 is reported in sources / error, never silently shown as a real 0.
@@ -19,7 +23,7 @@
 // Board's peak FDV / peak liquidity grow from our own history.
 const config = require("./config");
 const client = require("./coingecko");
-const { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
+const { buildNarrativeBoard, buildNarrativesByLaunchpad, buildNarrativeTokens, buildNarrativeTokensByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
 const { LAUNCHPADS } = require("./tagging");
 
 // Empty snapshot: the three launchpads in scope, listed with no data,
@@ -33,6 +37,8 @@ const buildEmptySnapshot = (error, sources = []) => ({
   poolCount: 0,
   narratives: [],
   narrativesByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
+  narratives_tokens: [],
+  narrativesTokensByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
   bonding: [],
   launchpads: Object.values(LAUNCHPADS).map(({ id, label }) => ({
     id,
@@ -160,6 +166,8 @@ const buildLiveSnapshot = async (cache) => {
     ...(sourceNote ? { error: sourceNote } : {}),
     narratives: buildNarrativeBoard(pools),
     narrativesByLaunchpad: buildNarrativesByLaunchpad(pools),
+    narratives_tokens: buildNarrativeTokens(pools),
+    narrativesTokensByLaunchpad: buildNarrativeTokensByLaunchpad(pools),
     bonding: buildBondingRadar(pools, now),
     launchpads,
     rugs: buildRugBoard(pools, getPeak, now),

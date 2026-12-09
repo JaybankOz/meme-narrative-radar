@@ -23,6 +23,8 @@
     source: "error",
     narratives: [],
     narrativesByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
+    narratives_tokens: [],
+    narrativesTokensByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
     bonding: [],
     launchpads: emptyLaunchpads(),
     rugs: [],
@@ -37,7 +39,7 @@
     bondingPageSize: 10,
     timeframes: { "narrative-board": "24h", "bonding-radar": "24h", "launchpad-league": "24h", "rug-board": "24h" },
     sorts: {
-      "narrative-board": { key: "change", dir: "desc" },
+      "narrative-board": { key: "change1h", dir: "desc" },
       "bonding-radar": { key: "change_1h", dir: "desc" },
       "launchpad-league": { key: "change", dir: "desc" },
       "rug-board": { key: "down", dir: "asc" },
@@ -238,6 +240,18 @@
   const findTopToken = (name) => {
     const needle = String(name).toUpperCase();
     const rows = [];
+    // Flat Narrative Board tokens first: one row per token, with
+    // its narrative, launchpad, price / FDV / liquidity.
+    const flatTokens = [
+      ...(data.narratives_tokens ?? []),
+      ...Object.values(data.narrativesTokensByLaunchpad ?? {}).flat(),
+    ];
+    for (const t of flatTokens) {
+      if (!t.tokenAddress) continue;
+      if (t.tokenAddress.toUpperCase() === needle || String(t.token).toUpperCase() === needle) {
+        rows.push({ token: t.token, tokenName: t.tokenName || t.token, tokenAddress: t.tokenAddress, poolAddress: t.poolAddress, imageUrl: t.imageUrl, narrative: t.narrative, launchpad: t.launchpad ?? "none yet", launchpad_label: t.launchpad_label ?? "none yet", price: t.price, fdv: t.fdv, liquidity: t.liquidity });
+      }
+    }
     const allNarratives = [
       ...(data.narratives ?? []),
       ...Object.values(data.narrativesByLaunchpad ?? {}).flat(),

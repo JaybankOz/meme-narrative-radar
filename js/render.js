@@ -91,29 +91,31 @@
     });
   };
 
-  const renderNarratives = (data, timeframe, sort = { key: "change", dir: "desc" }, launchpad = "all") => {
-    const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
-    const dollarKey = timeframe === "1h" ? "dollar_1h" : timeframe === "6h" ? "dollar_6h" : "dollar_24h";
-    // Per-launchpad board when the backend supplied one; "all" (or a
-    // snapshot without the map) falls back to the overall board.
-    const list = launchpad !== "all" && data.narrativesByLaunchpad?.[launchpad]
-      ? data.narrativesByLaunchpad[launchpad]
-      : data.narratives;
-    if (!list?.length) return `<tr><td colspan="5">No tokens for this launchpad yet.</td></tr>`;
+  // Flat Narrative Board: one row per token, top gainers only.
+  // Tokens are NOT grouped by narrative into one row: each token
+  // is a standalone row, and its narrative is a column next to it.
+  // Rows come from data.narratives_tokens (top 20 positive 1h
+  // gainers, hottest first), or the per-launchpad list when the
+  // launchpad filter is on. No 0.0% tokens, no dead tokens: the
+  // backend only puts change1h > 0 tokens in this list.
+  const renderNarratives = (data, timeframe, sort = { key: "change1h", dir: "desc" }, launchpad = "all") => {
+    const list = launchpad !== "all" && data.narrativesTokensByLaunchpad?.[launchpad]
+      ? data.narrativesTokensByLaunchpad[launchpad]
+      : data.narratives_tokens;
+    if (!list?.length) return `<tr><td colspan="6">No gainers yet.</td></tr>`;
     const rows = sortRows(list, sort, (r, k) => {
-      if (k === "change") return r[key];
-      if (k === "dollar") return r[dollarKey];
-      if (k === "name") return r.name;
-      if (k === "tokens") return r.tokens;
-      if (k === "top_gainer") return parsePct(r.top_gainer);
+      if (k === "change1h") return r.change1h ?? r.change_1h;
+      if (k === "token") return r.token;
+      if (k === "narrative") return r.narrative;
       return r[k];
     });
     return rows
       .map(
-        (r) => `<tr><td>${r.name}</td><td>${topCell(r)}</td>` +
-          `<td data-flash-key="narr:${r.name}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
-          `<td data-flash-key="narr:${r.name}:dollar" class="${F.pctClass(r[dollarKey])}">${F.fmtSignedUsd(r[dollarKey])}</td>` +
-          `<td>${r.tokens}</td></tr>`
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td><td>${r.narrative}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:change1h" class="${F.pctClass(r.change1h)}">${F.fmtPct(r.change1h)}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td></tr>`
       )
       .join("");
   };

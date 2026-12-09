@@ -35,16 +35,17 @@
   <main>
     <section id="narrative-board">
       <h2>Narrative Board</h2>
-      <p>Which meme narratives are winning today, grouped by narrative.</p>
+      <p>The hottest Solana meme tokens right now, one token per row. Each row shows the token, the narrative it falls into, and its 1h change, price, FDV and liquidity. Top gainers only, hottest first.</p>
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
-              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="name" aria-label="Sort by Narrative">Narrative <span class="sort-arrow" aria-hidden="true"></span></button></th>
-              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="top_gainer" aria-label="Sort by Top gainers (1h)">Top gainers (1h) <span class="sort-arrow" aria-hidden="true"></span></button></th>
-              <th scope="col" data-change-col="narrative-board"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="change" aria-label="Sort by Change">Change <span class="sort-arrow" aria-hidden="true"></span></button></th>
-              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="dollar" aria-label="Sort by Dollar move (FDV)">Dollar move (FDV) <span class="sort-arrow" aria-hidden="true"></span></button></th>
-              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="tokens" aria-label="Sort by Tokens">Tokens <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="token" aria-label="Sort by Token">Token <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="narrative" aria-label="Sort by Narrative">Narrative <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="change1h" aria-label="Sort by 1h change">1h change <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="price" aria-label="Sort by Price">Price <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="fdv" aria-label="Sort by FDV">FDV <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="narrative-board" data-sort="liquidity" aria-label="Sort by Liquidity">Liquidity <span class="sort-arrow" aria-hidden="true"></span></button></th>
             </tr>
           </thead>
           <tbody></tbody>
