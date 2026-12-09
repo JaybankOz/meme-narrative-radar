@@ -152,6 +152,63 @@ check("CSS: .bonding-progress never wraps",
 check("CSS: table body font is at least 0.85rem",
   /th,\s*td\s*{[^}]*font-size:\s*0\.85rem/s.test(css));
 
+// Section layout: centered headings, short notes at the bottom,
+// no generic description paragraphs. (Jay, 2026-12-09.)
+const sectionHtml = (sectionId) => {
+  const after = indexHtml.split(`id="${sectionId}"`)[1];
+  return after.split("</section>")[0];
+};
+const afterTable = (sectionId) => {
+  const section = sectionHtml(sectionId);
+  return section.split("</table>")[1] ?? "";
+};
+check("Narrative heading is Top Narratives, not Narrative Board",
+  indexHtml.includes("<h2>Top Narratives</h2>") && !indexHtml.includes("Narrative Board"));
+check("Narrative note is short, centered, and under the table",
+  afterTable("narrative-board").includes('<p class="section-note">The hottest meme tokens on Solana</p>') &&
+  !sectionHtml("narrative-board").split("</table>")[0].includes("section-note"));
+check("Bonding note is shortened and under the table",
+  afterTable("bonding-radar").includes('<p class="section-note">Memecoins still on the bonding curve are going up fast</p>'));
+check("Bonding pagination is under the table, with the note",
+  afterTable("bonding-radar").includes("pagination-controls"));
+check("Bonding long description is gone: no ranked by speed, no score, no holder line",
+  !indexHtml.includes("ranked by speed") && !indexHtml.includes("Score uses price change"));
+check("Launchpad League has no description paragraph: old hottest sentence is gone",
+  !indexHtml.includes("The hottest Solana meme tokens right now"));
+check("Launchpad biggest-loser line under the table is kept",
+  sectionHtml("launchpad-league").includes('id="biggest-loser-line"'));
+check("Rug Board heading paragraphs are gone",
+  !indexHtml.includes("ranked by how much was pulled") && !indexHtml.includes("Rule: price down more than 90%"));
+check("Rug Board after-table reserve note is kept",
+  sectionHtml("rug-board").includes("A token with no liquidity left"));
+check("Daily Recap generic paragraph is gone",
+  !indexHtml.includes("One snapshot for today"));
+check("Daily Recap still has 5 lines, each with a label and a value span",
+  (sectionHtml("daily-recap").match(/class="recap-label"/g) ?? []).length === 5 &&
+  (sectionHtml("daily-recap").match(/class="recap-value"/g) ?? []).length === 5);
+check("Daily Recap keeps its loser and rug lines, and its Copy button",
+  sectionHtml("daily-recap").includes("Biggest loser launchpad today") &&
+  sectionHtml("daily-recap").includes("Biggest suspected rug today") &&
+  indexHtml.includes('id="copy-recap"'));
+check("CSS: the five section headings are centered with no left bar",
+  /#narrative-board h2,\s*#bonding-radar h2,\s*#launchpad-league h2,\s*#rug-board h2,\s*#daily-recap h2\s*{[^}]*text-align:\s*center[^}]*border-left:\s*none/s.test(css));
+check("CSS: .section-note is small and centered",
+  /\.section-note\s*{[^}]*font-size:\s*0\.8rem[^}]*text-align:\s*center/s.test(css));
+check("CSS: Bonding pagination at the bottom is smaller",
+  /#bonding-radar \.pagination-controls\s*{[^}]*font-size:\s*0\.8rem/s.test(css) &&
+  /#bonding-radar \.pagination-controls button,\s*#bonding-radar \.pagination-controls select\s*{[^}]*min-height:\s*1\.9rem/s.test(css));
+check("CSS: Daily Recap is a centered card, each line a flex row with label and value",
+  /#daily-recap ul\s*{[^}]*list-style:\s*none[^}]*display:\s*grid[^}]*margin-inline:\s*auto/s.test(css) &&
+  /#daily-recap li\s*{[^}]*display:\s*flex[^}]*justify-content:\s*space-between/s.test(css) &&
+  /\.recap-label\s*{[^}]*font-weight:\s*650/s.test(css) &&
+  /\.recap-value\s*{[^}]*font-weight:\s*650/s.test(css));
+// Recap render in app.js splits each line at the first ": " into
+// its label and value spans, so the text stays identical for Copy.
+const appJs = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
+check("app.js splits recap lines into .recap-label / .recap-value at the first colon",
+  appJs.includes('li.querySelector(".recap-label")') && appJs.includes('li.querySelector(".recap-value")') &&
+  appJs.includes('indexOf(": ")'));
+
 check("Rug Board copy has no Suspected or not enough history wording",
   !indexHtml.includes("Suspected") && !indexHtml.includes("not enough history"));
 

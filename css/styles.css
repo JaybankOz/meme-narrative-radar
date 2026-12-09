@@ -217,6 +217,28 @@ h2 {
   border-left: 4px solid var(--accent);
 }
 
+/* Centered section headings: Top Narratives, Bonding Radar,
+   Launchpad League, Rug Board and Daily Recap. The left blue
+   bar is removed here, it only fits a left-aligned heading.
+   Token Detail keeps its left-aligned heading. */
+#narrative-board h2,
+#bonding-radar h2,
+#launchpad-league h2,
+#rug-board h2,
+#daily-recap h2 {
+  text-align: center;
+  padding-left: 0;
+  border-left: none;
+}
+
+/* Small centered footnote under a table, for the moved
+   Narrative and Bonding descriptions. */
+.section-note {
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--muted);
+}
+
 section > p,
 footer {
   color: var(--muted);
@@ -607,6 +629,21 @@ td:first-child {
   cursor: default;
 }
 
+/* Bonding pagination sits at the bottom of the section now,
+   under the table, and is smaller: smaller font, smaller
+   buttons and select. */
+#bonding-radar .pagination-controls {
+  font-size: 0.8rem;
+  gap: 0.35rem;
+}
+
+#bonding-radar .pagination-controls button,
+#bonding-radar .pagination-controls select {
+  min-height: 1.9rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+}
+
 /* Token Detail price chart (inline SVG from CoinGecko OHLCV closes) */
 #detail-chart {
   color: var(--muted);
@@ -632,9 +669,41 @@ td:first-child {
   margin-inline: 0.4rem;
 }
 
-/* Daily Recap list: blue bullets, copy button in deep blue. */
+/* Daily Recap: not a plain bullet list. A centered card, each
+   line its own row with a muted label on the left and the value
+   on the right, clearly separated, easy to read. */
 #daily-recap ul {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 38rem;
+  margin-inline: auto;
+  padding: 0;
   text-align: left;
+}
+
+#daily-recap li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface-soft);
+  font-size: 0.9rem;
+}
+
+.recap-label {
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.recap-value {
+  color: var(--text);
+  font-weight: 650;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 #copy-recap,

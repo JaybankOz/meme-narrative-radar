@@ -132,7 +132,19 @@
       rug ? `Biggest suspected rug today: ${rug.token}, ${fmt.fmtUsd(rug.value_destroyed)} value destroyed` : "Biggest suspected rug today: none yet",
     ];
     const list = $("#recap-list");
-    if (list) [...list.querySelectorAll("li")].forEach((li, i) => { if (items[i]) li.textContent = items[i]; });
+    // Each recap line is a label + value row (see .recap-label /
+    // .recap-value in styles.css). Split at the first ": " so the
+    // text stays exactly the same for Copy daily recap, which
+    // reads li.textContent.
+    if (list) [...list.querySelectorAll("li")].forEach((li, i) => {
+      if (!items[i]) return;
+      const split = items[i].indexOf(": ");
+      const label = li.querySelector(".recap-label");
+      const value = li.querySelector(".recap-value");
+      if (split < 0 || !label || !value) { li.textContent = items[i]; return; }
+      label.textContent = items[i].slice(0, split + 1);
+      value.textContent = items[i].slice(split + 2);
+    });
     const line = $("#biggest-loser-line");
     if (line) {
       line.textContent = loser && loser.top_loser && loser.top_loser !== "none"

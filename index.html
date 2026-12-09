@@ -34,8 +34,7 @@
 
   <main>
     <section id="narrative-board">
-      <h2>Narrative Board</h2>
-      <p>The hottest Solana meme tokens right now, one token per row. Each row shows the token, the narrative it falls into, and its 1h change, price, FDV and liquidity. Top gainers only, hottest first.</p>
+      <h2>Top Narratives</h2>
       <div class="table-scroll">
         <table>
           <thead>
@@ -51,23 +50,11 @@
           <tbody></tbody>
         </table>
       </div>
+      <p class="section-note">The hottest meme tokens on Solana</p>
     </section>
 
     <section id="bonding-radar">
       <h2>Bonding Radar</h2>
-      <p>Memecoins still on the bonding curve and going up fast, ranked by speed. Score uses price change, volume growth and bonding progress. Holder data is not used. Tokens down 90% or more on any timeframe (1h, 6h or 24h) are moved to Rug Board, so dead tokens do not appear here.</p>
-      <div class="pagination-controls" role="group" aria-label="Bonding Radar pagination">
-        <label for="bonding-page-size">Show
-          <select id="bonding-page-size">
-            <option value="10" selected>10</option>
-            <option value="20">20</option>
-            <option value="50">50</option>
-          </select>
-          per page</label>
-        <button type="button" id="bonding-prev">Previous</button>
-        <span id="bonding-page-label" aria-live="polite">Page 1 of 1</span>
-        <button type="button" id="bonding-next">Next</button>
-      </div>
       <div class="table-scroll">
         <table>
           <thead>
@@ -86,11 +73,23 @@
           <tbody></tbody>
         </table>
       </div>
+      <p class="section-note">Memecoins still on the bonding curve are going up fast</p>
+      <div class="pagination-controls" role="group" aria-label="Bonding Radar pagination">
+        <label for="bonding-page-size">Show
+          <select id="bonding-page-size">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+          per page</label>
+        <button type="button" id="bonding-prev">Previous</button>
+        <span id="bonding-page-label" aria-live="polite">Page 1 of 1</span>
+        <button type="button" id="bonding-next">Next</button>
+      </div>
     </section>
 
     <section id="launchpad-league">
       <h2>Launchpad League</h2>
-      <p>The hottest Solana meme tokens right now, one token per row. Each row shows the token, the launchpad it launched on, and its 1h change, price, FDV and liquidity. Top gainers only, hottest first.</p>
       <div class="table-scroll">
         <table>
           <thead>
@@ -111,8 +110,6 @@
 
     <section id="rug-board">
       <h2>Rug Board</h2>
-      <p>Rug Board, ranked by how much was pulled. Peaks use our snapshot history since first seen.</p>
-      <p>Rule: price down more than 90% in 1h, 6h or 24h, plus a sharp drop in liquidity. First seen tokens are included on price alone.</p>
       <div class="table-scroll">
         <table>
           <thead>
@@ -164,13 +161,12 @@
 
     <section id="daily-recap">
       <h2>Daily Recap</h2>
-      <p>One snapshot for today, to copy and share.</p>
       <ul id="recap-list">
-        <li>Winning narrative today: none yet</li>
-        <li>Winning launchpad today: none yet</li>
-        <li>Biggest loser launchpad today: none yet</li>
-        <li>Fastest bonding token today: none yet</li>
-        <li>Biggest suspected rug today: none yet</li>
+        <li><span class="recap-label">Winning narrative today:</span> <span class="recap-value">none yet</span></li>
+        <li><span class="recap-label">Winning launchpad today:</span> <span class="recap-value">none yet</span></li>
+        <li><span class="recap-label">Biggest loser launchpad today:</span> <span class="recap-value">none yet</span></li>
+        <li><span class="recap-label">Fastest bonding token today:</span> <span class="recap-value">none yet</span></li>
+        <li><span class="recap-label">Biggest suspected rug today:</span> <span class="recap-value">none yet</span></li>
       </ul>
       <button type="button" id="copy-recap">Copy daily recap</button>
     </section>
