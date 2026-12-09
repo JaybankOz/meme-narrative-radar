@@ -438,7 +438,7 @@ const buildBondingRadar = (pools, now = Date.now()) => {
     // the Rug Board, not here.
     .filter((p) => p.fdvUsd > 0 && p.fdvUsd < BONDING_FDV_CAP && !isDead(p))
     .map((p) => {
-      const progress = Math.min(99, (p.fdvUsd / BONDING_FDV_CAP) * 100);
+      const progress = Math.min(99, Math.max(0, (p.fdvUsd / BONDING_FDV_CAP) * 100));
       const growth = volumeGrowth(p);
       const score = p.change1h + 0.5 * p.change6h + 0.2 * Math.min(growth, 100) + 0.1 * progress;
       const launchpad = tagLaunchpad(p.dexId, p);

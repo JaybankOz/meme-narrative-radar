@@ -106,6 +106,52 @@ check("Launchpad headers are token, launchpad, change1h, price, fdv, liquidity",
   JSON.stringify(headerOrder("launchpad-league")) === JSON.stringify(["token", "launchpad", "change1h", "price", "fdv", "liquidity"]));
 check("No Top losers header anywhere in index.html",
   !indexHtml.includes("Top loser") && !indexHtml.includes("top_loser"));
+// Bonding Radar: 9 columns, 1h change only. 6h / 24h change are
+// identical for most new tokens (launched minutes ago), so they
+// add no information, they only take width and make the table wrap.
+// Columns: Token | Launchpad | Price | FDV | Liquidity | 1h change |
+// Volume 24h | Bonding progress | Age.
+check("Bonding headers are token, launchpad, price, fdv, liquidity, change_1h, volume_24h, bonding_progress, age",
+  JSON.stringify(headerOrder("bonding-radar")) === JSON.stringify(["token", "launchpad", "price", "fdv", "liquidity", "change_1h", "volume_24h", "bonding_progress", "age"]));
+check("Bonding headers have no 6h or 24h change column",
+  !headerOrder("bonding-radar").includes("change_6h") && !headerOrder("bonding-radar").includes("change_24h"));
+
+const bondRow = { token: "DOGE", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.00001, fdv: 60_000, liquidity: 9_000, change_1h: 80, change_6h: 200, change_24h: 100, volume_24h: 48_000, bonding_progress: 60, age: "35m" };
+const bondHtml = render.bonding({ bonding: [bondRow] }, "24h", "all", { key: "change_1h", dir: "desc" }, { page: 1, pageSize: 10 });
+const bondRows = [...bondHtml.matchAll(/<tr>(.*?)<\/tr>/gs)].map((m) => cellTexts(m[0]));
+check("Bonding row has 9 cells, not 11", bondRows.length === 1 && bondRows[0].length === 9);
+check("Bonding row shows 1h change +80.0% only, never the 6h +200% or 24h +100% values",
+  bondRows[0][5].includes("+80.0%") && !bondHtml.includes("+200.0%") && !bondHtml.includes("+100.0%"));
+check("Bonding row order is Token, Launchpad, Price, FDV, Liquidity, 1h change, Volume, Progress, Age",
+  bondRows[0][0].includes("DOGE") && bondRows[0][1] === "Pump.fun" && bondRows[0][6].includes("48,000") &&
+  bondRows[0][7].includes("60.0% to graduation") && bondRows[0][8] === "35m");
+// Bonding progress cap: a snapshot value over 99% must render as
+// 99.0% to graduation, never over 100% (live: progress is
+// min(99, fdv / 100000 * 100), so a value like 223.49% can only
+// come from a bad / wrapped value, and the render clamps it).
+const bondCappedHtml = render.bonding({ bonding: [{ ...bondRow, bonding_progress: 223.49 }] }, "24h", "all", { key: "change_1h", dir: "desc" }, { page: 1, pageSize: 10 });
+check("Bonding progress over 99% renders as 99.0% to graduation, never over 100%",
+  bondCappedHtml.includes("99.0% to graduation") && !bondCappedHtml.includes("223.49%"));
+check("Bonding progress cell does not wrap (bonding-progress class)",
+  bondCappedHtml.includes('class="bonding-progress"'));
+
+// Alignment / readability, all tables (CSS check, no browser):
+// th and td vertically centred with the same line-height, sort
+// buttons are centred flex rows, token image + name are centred.
+const css = fs.readFileSync(path.join(__dirname, "..", "css/styles.css"), "utf8");
+check("CSS: th and td are vertical-align middle with line-height 1.4",
+  /th,\s*td\s*{[^}]*vertical-align:\s*middle[^}]*line-height:\s*1\.4/s.test(css));
+check("CSS: .sort-btn is inline-flex with align-items center and a gap",
+  /\.sort-btn\s*{[^}]*display:\s*inline-flex[^}]*align-items:\s*center[^}]*gap:\s*0\.25rem/s.test(css));
+check("CSS: .sort-arrow is centred, not floating up",
+  /\.sort-arrow\s*{[^}]*display:\s*inline-flex[^}]*align-items:\s*center/s.test(css));
+check("CSS: .token-cell-inner is inline-flex with align-items center",
+  /\.token-cell-inner\s*{[^}]*display:\s*inline-flex[^}]*align-items:\s*center/s.test(css));
+check("CSS: .bonding-progress never wraps",
+  /#bonding-radar \.bonding-progress\s*{[^}]*white-space:\s*nowrap/s.test(css));
+check("CSS: table body font is at least 0.85rem",
+  /th,\s*td\s*{[^}]*font-size:\s*0\.85rem/s.test(css));
+
 check("Rug Board copy has no Suspected or not enough history wording",
   !indexHtml.includes("Suspected") && !indexHtml.includes("not enough history"));
 

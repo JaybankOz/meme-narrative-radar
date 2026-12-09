@@ -77,7 +77,7 @@ check("Launchpad flat row shows its launchpad next to the token", lpHtml.include
 check("Launchpad top loser is not rendered", !lpHtml.includes('data-token="RugMintAddress22222222222222222222222222"') && !lpHtml.includes("RUGDOG"));
 const noneHtml = R.launchpads({ launchpad_tokens: [] }, "24h", { key: "change1h", dir: "desc" }, "all");
 check("Empty launchpad flat list renders No gainers yet, not a button", noneHtml.includes("No gainers yet") && !noneHtml.includes("data-token-address"));
-const bondHtml = R.bonding({ bonding: [{ token: "DOGE", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.00001, fdv: 60000, liquidity: 9000, change_1h: 80, change_6h: 200, change_24h: 100, volume_24h: 48000, bonding_progress: 60, age: "35m" }] }, "24h", "all", { key: "change_24h", dir: "desc" }, { page: 1, pageSize: 10 });
+const bondHtml = R.bonding({ bonding: [{ token: "DOGE", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.00001, fdv: 60000, liquidity: 9000, change_1h: 80, change_6h: 200, change_24h: 100, volume_24h: 48000, bonding_progress: 60, age: "35m" }] }, "24h", "all", { key: "change_1h", dir: "desc" }, { page: 1, pageSize: 10 });
 check("Bonding token renders as a button with the CA", bondHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
 
 console.log(`CA test: ${failures} failures.`);

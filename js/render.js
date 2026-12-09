@@ -33,9 +33,12 @@
   };
 
   const bondingRows = (data, timeframe, launchpad, sort) => {
-    const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
+    // Bonding Radar sorts by 1h change by default, hottest first.
+    // 6h / 24h change are no longer columns, so they are no longer
+    // a default sort either (an explicit sort key still works on
+    // the data, which still carries change_6h / change_24h).
     const filtered = (data.bonding ?? []).filter((r) => launchpad === "all" || r.launchpad === launchpad);
-    return sortRows(filtered, sort ?? { key, dir: "desc" }, (r, k) => {
+    return sortRows(filtered, sort ?? { key: "change_1h", dir: "desc" }, (r, k) => {
       if (k === "token") return r.token;
       if (k === "launchpad") return r.launchpad_label;
       if (k === "age") return parseAge(r.age);
@@ -93,11 +96,15 @@
   };
 
   const renderBonding = (data, timeframe, launchpad, sort, pagination) => {
-    const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
+    // Bonding Radar shows 1h change only: 6h and 24h change are
+    // identical for most new tokens (launched minutes ago), so they
+    // add no information, they only take width and make the table
+    // wrap. Columns: Token | Launchpad | Price | FDV | Liquidity |
+    // 1h change | Volume 24h | Bonding progress | Age (9 columns).
     const rows = pagination
       ? paginateRows(bondingRows(data, timeframe, launchpad, sort), pagination.page, pagination.pageSize).pageRows
       : bondingRows(data, timeframe, launchpad, sort);
-    if (!rows.length) return `<tr><td colspan="11">No tokens for this launchpad yet.</td></tr>`;
+    if (!rows.length) return `<tr><td colspan="9">No tokens for this launchpad yet.</td></tr>`;
     return rows
       .map(
         (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
@@ -106,10 +113,15 @@
           `<td data-flash-key="bond:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
           `<td data-flash-key="bond:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td>` +
           `<td data-flash-key="bond:${r.tokenAddress}:change_1h" class="${F.pctClass(r.change_1h)}${timeframe === "1h" ? " active-col" : ""}">${F.fmtPct(r.change_1h)}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:change_6h" class="${F.pctClass(r.change_6h)}${timeframe === "6h" ? " active-col" : ""}">${F.fmtPct(r.change_6h)}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:change_24h" class="${F.pctClass(r.change_24h)}${timeframe === "24h" ? " active-col" : ""}">${F.fmtPct(r.change_24h)}</td>` +
           `<td data-flash-key="bond:${r.tokenAddress}:volume_24h" class="col-volume">${F.fmtUsd(r.volume_24h)}</td>` +
-          `<td>${r.bonding_progress.toFixed(1)}% to graduation</td>` +
+          // Bonding progress is capped at 99% in the backend
+          // (min(99, fdv / 100000 * 100)), and clamped again here,
+          // so the cell can never show over 100% even if a snapshot
+          // carries a bad value. The "to graduation" text stays on
+          // one line (see .bonding-progress in styles.css), so a
+          // narrow column cannot wrap it into a misread like
+          // "223.49% to graduation".
+          `<td class="bonding-progress">${Math.min(99, Math.max(0, Number(r.bonding_progress) || 0)).toFixed(1)}% to graduation</td>` +
           `<td class="col-age">${r.age}</td></tr>`
       )
       .join("");

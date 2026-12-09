@@ -278,7 +278,12 @@ td {
   padding: 0.35rem 0.4rem;
   border: 1px solid var(--border);
   text-align: center;
+  /* Alignment: every cell is vertically centred, with the same
+     line-height, so a row with a long wrapping token name does not
+     push some cells up and others to the middle. */
   vertical-align: middle;
+  line-height: 1.4;
+  color: var(--text);
   /* Wrap instead of forcing one long line: this is what makes the
      table fit instead of overflowing sideways. */
   white-space: normal;
@@ -355,6 +360,13 @@ td:first-child {
   color: inherit;
   font-size: 0.9rem;
   font-weight: 650;
+  /* Sort arrows sit on the same baseline as the header text:
+     the button is a centred flex row, the arrow is centred
+     inside it, so it cannot float up above the text. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
   white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -367,10 +379,13 @@ td:first-child {
 }
 
 .sort-arrow {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 1em;
   color: var(--blue-200);
   font-size: 0.8rem;
+  line-height: 1;
 }
 
 .sort-btn[data-sort-dir="asc"] .sort-arrow::after {
@@ -399,12 +414,20 @@ td:first-child {
    keeps its bottom border, so no rule removes it here. */
 
 /* Bonding Radar, compact: tighter cells, smaller text and buttons,
-   smaller coin images, so the 11-column table fits the page with
+   smaller coin images, so the 9-column table fits the page with
    no horizontal slider at the bottom. Token stays first on the left. */
 #bonding-radar th,
 #bonding-radar td {
   padding: 0.25rem 0.35rem;
   font-size: 0.8rem;
+}
+
+/* Bonding progress must stay on one line ("23.4% to graduation"),
+   never wrap to two lines where it can be misread as a bigger
+   number. It is capped at 99% in the backend and clamped again
+   in render.js, so it can never show over 100%. */
+#bonding-radar .bonding-progress {
+  white-space: nowrap;
 }
 
 /* Top gainers, compact: up to 3 tokens stack in one cell, so the
@@ -489,10 +512,13 @@ td:first-child {
     padding: 0.3rem 0.4rem;
   }
 
-  /* Narrow screens: hide the Bonding Radar Age column so the widest
-     table (11 columns) still fits without sliding. The column is
-     kept on desktop. */
-  #bonding-radar .col-age {
+  /* Narrow screens: hide the Bonding Radar Age and Volume 24h
+     columns so the table still fits without sliding. Both columns
+     are kept on desktop (Volume is already hidden under 76rem,
+     Age too; this repeats the rule for phones, where it matters
+     most). */
+  #bonding-radar .col-age,
+  #bonding-radar .col-volume {
     display: none;
   }
 }
@@ -527,6 +553,7 @@ td:first-child {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  line-height: 1.4;
 }
 
 .token-img {

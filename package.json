@@ -12,5 +12,5 @@
     "test": "node backend/test-tagging.js && node backend/test-aggregate.js && node backend/test-empty-snapshot.js && node backend/test-images-pagination.js && node backend/test-price-chart.js && node backend/test-ca.js && node backend/test-column-order.js",
     "test:coingecko": "node backend/test-coingecko.js"
   },
-  "version": "0.20.0"
+  "version": "0.21.0"
 }

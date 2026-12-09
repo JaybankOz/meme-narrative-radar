@@ -100,6 +100,18 @@ const bonding = buildBondingRadar(pools, now);
 check("Bonding first is DOGE (score 206)", bonding[0].token === "DOGE" && approx(bonding[0].score, 206, 0.5));
 check("Bonding second is POPCAT (score 114)", bonding[1].token === "POPCAT" && approx(bonding[1].score, 114, 0.5));
 check("Bonding progress DOGE 60", approx(bonding[0].bonding_progress, 60, 0.5));
+// Bonding progress cap: progress is min(99, fdv / 100000 * 100),
+// so it can never exceed 99%. A token at FDV $99,000 is at 99%,
+// and a token at FDV $200,000 is not bonding at all (FDV >=
+// $100k), so it never appears with a progress over 99% either.
+const capPools = [
+  pool({ tokenAddress: "cap99", tokenName: "Cap Dog", tokenSymbol: "CAP99", fdvUsd: 99_000, reserveUsd: 5_000, change1h: 10, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "cap200", tokenName: "Big Dog", tokenSymbol: "BIG200", fdvUsd: 200_000, reserveUsd: 5_000, change1h: 10, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+];
+const capBonding = buildBondingRadar(capPools, now);
+check("Bonding progress is capped at 99% for FDV $99,000", capBonding.find((b) => b.token === "CAP99")?.bonding_progress === 99);
+check("Bonding progress never exceeds 99% for any bonding token", capBonding.every((b) => b.bonding_progress <= 99));
+check("Bonding excludes FDV $200,000 token, so no progress over 99% can show", !capBonding.some((b) => b.token === "BIG200"));
 // Dead tokens are moved out of Bonding and into Rug Board.
 // RUGDOG (-96% 24h) and DOWNDOG (-95% 24h) were in Bonding before;
 // both are down 90%+ so neither belongs there now, even though

@@ -2,8 +2,10 @@
 // Token names are real <button class="token-btn"> elements that open Token Detail.
 // Every table header is a <button class="sort-btn"> that sorts that column.
 // The old board-controls 1h/6h/24h buttons above the tables are removed.
-// Timeframe is fixed at 24h now. Bonding 1h/6h/24h sorting still works
-// through the 1h change, 6h change and 24h change headers in the table itself.
+// Timeframe is fixed at 24h now. Bonding 1h change sorting still
+// works through the 1h change header in the table itself; 6h / 24h
+// change are no longer Bonding columns, so they are no longer
+// sort keys there either.
 // No hard-coded data lives in this file. All numbers come from
 // /api/snapshot (live CoinGecko data). If live data fails, the page
 // shows an empty state with a clear error, never invented tokens.
@@ -358,7 +360,7 @@
 
   const NUMERIC_SORTS = new Set([
     "change", "dollar", "tokens", "price", "fdv", "liquidity",
-    "change1h", "change_1h", "change_6h", "change_24h", "volume_24h", "bonding_progress", "age",
+    "change1h", "change_1h", "volume_24h", "bonding_progress", "age",
     "fdv_change", "tokens_7d", "top_gainer",
     "value_destroyed", "liquidity_pulled", "liquidity_down",
   ]);
@@ -487,7 +489,7 @@
       if (tbody) tbody.innerHTML = `<tr><td colspan="${colspan}">Loading live data…</td></tr>`;
     };
     loading("#narrative-board tbody", 6);
-    loading("#bonding-radar tbody", 11);
+    loading("#bonding-radar tbody", 9);
     loading("#launchpad-league tbody", 6);
     loading("#rug-board tbody", 7);
   };
