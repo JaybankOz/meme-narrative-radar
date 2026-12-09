@@ -649,6 +649,12 @@ td:first-child {
   color: var(--muted);
 }
 
+.chart-caption {
+  font-size: 0.8rem;
+  text-align: center;
+  margin: 0.3rem 0 0;
+}
+
 .price-chart-svg {
   width: 100%;
   height: auto;

@@ -186,7 +186,11 @@
   // the timestamp in seconds. Returns "" when there are fewer than
   // 2 valid closes, so the caller shows "not available yet" instead
   // of a fake line. No external chart library, no invented points.
-  const priceChart = (ohlcv) => {
+  // label says which timeframe the candles are, e.g. "5-minute
+  // candles" or "1-minute candles" (minute OHLCV, for tokens
+  // launched minutes ago that have only 1 daily candle), and
+  // defaults to "daily candles" for older callers / tests.
+  const priceChart = (ohlcv, label = "daily candles") => {
     const closes = (ohlcv ?? [])
       .map((row) => {
         if (!Array.isArray(row) || row.length < 5) return null;
@@ -210,16 +214,22 @@
     const y = (v) => padTop + ((max - v) / span) * (height - padTop - padBottom);
     const points = closes.map((c, i) => `${x(i).toFixed(1)},${y(c.close).toFixed(1)}`).join(" ");
     const up = closes[closes.length - 1].close >= closes[0].close;
-    const fmtDate = (ts) => new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    // Minute / hourly charts span hours, so the first / last labels
+    // show the time as well as the date; daily charts show the date.
+    const showTime = /minute|hourly/.test(label);
+    const fmtDate = (ts) => new Date(ts).toLocaleDateString("en-US", {
+      month: "short", day: "numeric",
+      ...(showTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+    });
     const first = fmtDate(closes[0].ts);
     const last = fmtDate(closes[closes.length - 1].ts);
     const latest = F.fmtPrice(closes[closes.length - 1].close);
-    return `<svg class="price-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Price chart, ${closes.length} daily candles, latest close ${latest}">` +
+    return `<svg class="price-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Price chart, ${closes.length} ${label}, latest close ${latest}">` +
       `<polyline points="${points}" fill="none" stroke="${up ? "#176b3a" : "#a52b2b"}" stroke-width="2" />` +
       `<circle cx="${x(closes.length - 1).toFixed(1)}" cy="${y(closes[closes.length - 1].close).toFixed(1)}" r="3.5" fill="${up ? "#176b3a" : "#a52b2b"}" />` +
       `<text x="${padX}" y="${height - 8}" font-size="12" fill="currentColor">${first}</text>` +
       `<text x="${width - padX}" y="${height - 8}" font-size="12" text-anchor="end" fill="currentColor">${last}</text>` +
-      `<text x="${padX}" y="12" font-size="12" fill="currentColor">Latest close ${latest} (${closes.length} daily candles)</text>` +
+      `<text x="${padX}" y="12" font-size="12" fill="currentColor">Latest close ${latest} (${closes.length} ${label})</text>` +
       `</svg>`;
   };
 

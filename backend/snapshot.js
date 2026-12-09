@@ -225,10 +225,17 @@ const findTokenInSnapshot = (snapshot, name) => {
 };
 
 // Live token detail for a real Solana address not in the snapshot.
+// Chart is minute OHLCV first (see getPoolOhlcvWithFallback in
+// coingecko.js): a token launched minutes ago has only 1 daily
+// candle, which can never draw a chart, but it has many 1- and
+// 5-minute candles. ohlcvLabel / ohlcvCaption say which timeframe
+// the chart actually came from, so the chart caption is honest.
 const getLiveTokenDetail = async (address) => {
   const token = await client.getToken(address);
   const topPool = token.topPools?.[0];
-  const ohlcv = topPool?.poolAddress ? await client.getPoolOhlcv(topPool.poolAddress, { timeframe: "day", aggregate: 1, limit: 30 }) : [];
+  const chart = topPool?.poolAddress
+    ? await client.getPoolOhlcvWithFallback(topPool.poolAddress)
+    : { ohlcv: [], label: "", caption: "" };
   return {
     token: token.symbol || token.name,
     tokenName: token.name,
@@ -243,7 +250,9 @@ const getLiveTokenDetail = async (address) => {
     launchpad: topPool?.dexId ?? "other",
     launchpad_label: topPool?.dexName ?? "Other",
     securityFlags: token.securityFlags,
-    ohlcv,
+    ohlcv: chart.ohlcv ?? [],
+    ohlcvLabel: chart.label ?? "",
+    ohlcvCaption: chart.caption ?? "",
     source: "live",
   };
 };
@@ -271,6 +280,8 @@ const enrichTokenWithOhlcv = async (token) => {
       // lookup returns narrative "Other" and the top pool's dex,
       // which would overwrite the tagged values.
       ohlcv: Array.isArray(live.ohlcv) ? live.ohlcv : [],
+      ...(live.ohlcvLabel ? { ohlcvLabel: live.ohlcvLabel } : {}),
+      ...(live.ohlcvCaption ? { ohlcvCaption: live.ohlcvCaption } : {}),
     };
   } catch (err) {
     return token;

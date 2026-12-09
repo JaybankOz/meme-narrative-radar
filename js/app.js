@@ -207,9 +207,13 @@
   const renderDetailChart = (row) => {
     const chart = $("#detail-chart");
     if (!chart) return;
-    const svg = window.MNR.render.priceChart(row?.ohlcv);
+    const svg = window.MNR.render.priceChart(row?.ohlcv, row?.ohlcvLabel || "daily candles");
     if (svg) {
-      chart.innerHTML = svg;
+      // Caption says which timeframe the chart actually came from,
+      // e.g. "5-minute chart, last 8 hours", so a user can see
+      // where the chart comes from. ohlcvCaption is one of our own
+      // constants from the backend, never user input.
+      chart.innerHTML = svg + (row?.ohlcvCaption ? `<p class="chart-caption">${row.ohlcvCaption}</p>` : "");
     } else {
       chart.textContent = "Price chart: not available yet.";
     }
@@ -341,7 +345,7 @@
           .then((r) => (r.ok ? r.json() : null)).catch(() => null);
         // Keep the snapshot numbers / narrative / launchpad (already
         // tagged); only add the chart data from the live lookup.
-        if (enriched?.ohlcv?.length) fillDetail({ ...t, ohlcv: enriched.ohlcv }, name);
+        if (enriched?.ohlcv?.length) fillDetail({ ...t, ohlcv: enriched.ohlcv, ohlcvLabel: enriched.ohlcvLabel, ohlcvCaption: enriched.ohlcvCaption }, name);
         else renderDetailChart(t);
       }
       return;

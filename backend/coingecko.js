@@ -183,6 +183,44 @@ const getPoolOhlcv = async (poolAddress, { timeframe = "day", aggregate = 1, lim
   return body?.data?.attributes?.ohlcv_list ?? [];
 };
 
+// Pool OHLCV with a fallback chain, for Token Detail charts.
+// Daily OHLCV alone never draws a chart for a memecoin launched
+// minutes ago: it has only 1 daily candle, and the chart needs 2
+// valid closes. Minute OHLCV is the fix: CoinGecko supports
+// timeframe "minute" with aggregate 1, 5 or 15, limit up to 1000.
+// A token under 5 minutes old still has only 1 five-minute candle,
+// so the chain then tries 1-minute candles (120 points, last 2h),
+// then hourly (48 points, last 2 days), then daily (30 points).
+// Each step is only tried when the previous one returned fewer
+// than 2 valid closes, so a normal token costs 1 call. Returns
+// { ohlcv, timeframe, aggregate, label, caption }; ohlcv is []
+// when every step failed or returned <2 closes, and the caller
+// then shows "not available yet" instead of a fake chart.
+const validOhlcvRows = (rows) => (rows ?? []).filter(
+  (row) => Array.isArray(row) && row.length >= 5
+    && Number.isFinite(Number(row[0])) && Number.isFinite(Number(row[4]))
+);
+const OHLCV_ATTEMPTS = [
+  { timeframe: "minute", aggregate: 5, limit: 100, label: "5-minute candles", caption: "5-minute chart, last 8 hours" },
+  { timeframe: "minute", aggregate: 1, limit: 120, label: "1-minute candles", caption: "1-minute chart, last 2 hours" },
+  { timeframe: "hour", aggregate: 1, limit: 48, label: "hourly candles", caption: "hourly chart, last 2 days" },
+  { timeframe: "day", aggregate: 1, limit: 30, label: "daily candles", caption: "daily chart, last 30 days" },
+];
+const getPoolOhlcvWithFallback = async (poolAddress, fetchOhlcv = getPoolOhlcv) => {
+  for (const attempt of OHLCV_ATTEMPTS) {
+    try {
+      const rows = await fetchOhlcv(poolAddress, { timeframe: attempt.timeframe, aggregate: attempt.aggregate, limit: attempt.limit });
+      if (validOhlcvRows(rows).length >= 2) {
+        return { ohlcv: rows, timeframe: attempt.timeframe, aggregate: attempt.aggregate, label: attempt.label, caption: attempt.caption };
+      }
+    } catch (err) {
+      // A failed step (401, 429, timeout) falls through to the
+      // next timeframe instead of breaking the chart entirely.
+    }
+  }
+  return { ohlcv: [], timeframe: null, aggregate: null, label: "", caption: "" };
+};
+
 // 4. Token info / security. There is no separate CoinGecko security
 // endpoint for onchain tokens that returns holder or honeypot data,
 // so this is the token endpoint only, by design. See getToken above.
@@ -196,5 +234,6 @@ module.exports = {
   getToken,
   getTokenInfo,
   getPoolOhlcv,
+  getPoolOhlcvWithFallback,
   normalizePool,
 };
