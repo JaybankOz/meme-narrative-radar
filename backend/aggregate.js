@@ -32,6 +32,11 @@ const BONDING_FDV_CAP = 100_000;
 
 const fdvAt = (fdvUsd, changePct) => fdvUsd / (1 + changePct / 100);
 const fmtTop = (pool, change) => `${pool.tokenSymbol || pool.token} ${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+// Top gainer / top loser are HOT NOW, not a 24h peak: ranked by 1h
+// change, so a token that pumped earlier today and has since dumped
+// does not stay on top. The "(1h)" suffix makes that clear on screen.
+// The narrative / launchpad Change column itself stays 24h.
+const fmtTop1h = (pool, change) => `${fmtTop(pool, change)} (1h)`;
 // Top-token proof: the display string plus the real Solana mint (CA)
 // from CoinGecko, so the frontend can make it clickable and show the CA.
 // Never invented: every address comes from pool.tokenAddress.
@@ -92,7 +97,8 @@ const buildNarrativeBoard = (pools) => {
     const c1 = groupChange(rows, "1h");
     const c6 = groupChange(rows, "6h");
     const c24 = groupChange(rows, "24h");
-    const byChange = [...rows].sort((a, b) => b.change24h - a.change24h);
+    // Hot now: top gainer / loser are the highest / lowest 1h movers.
+    const byChange1h = [...rows].sort((a, b) => b.change1h - a.change1h);
     const tokens = new Set(rows.map((r) => r.tokenAddress)).size;
     return {
       name,
@@ -103,9 +109,9 @@ const buildNarrativeBoard = (pools) => {
       dollar_6h: c6.dollar,
       dollar_24h: c24.dollar,
       tokens,
-      top_gainer: fmtTop(byChange[0], byChange[0].change24h),
-      top_loser: fmtTop(byChange[byChange.length - 1], byChange[byChange.length - 1].change24h),
-      ...topFields(byChange[0], byChange[0].change24h, byChange[byChange.length - 1], byChange[byChange.length - 1].change24h),
+      top_gainer: fmtTop1h(byChange1h[0], byChange1h[0].change1h),
+      top_loser: fmtTop1h(byChange1h[byChange1h.length - 1], byChange1h[byChange1h.length - 1].change1h),
+      ...topFields(byChange1h[0], byChange1h[0].change1h, byChange1h[byChange1h.length - 1], byChange1h[byChange1h.length - 1].change1h),
     };
   }).sort((a, b) => b.change_24h - a.change_24h);
 };
@@ -166,7 +172,8 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
     const tokens7d = new Set(
       cohort.filter((p) => p.createdAt && now - new Date(p.createdAt).getTime() <= SEVEN_DAYS_MS).map((p) => p.tokenAddress)
     ).size;
-    const byChange = [...cohort].sort((a, b) => b.change24h - a.change24h);
+    // Hot now: top gainer / loser are the highest / lowest 1h movers.
+    const byChange = [...cohort].sort((a, b) => b.change1h - a.change1h);
     return {
       id,
       label,
@@ -178,10 +185,10 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
       fdv_change_6h: c6.dollar,
       fdv_change_24h: c24.dollar,
       tokens_7d: tokens7d,
-      top_gainer: byChange.length ? fmtTop(byChange[0], byChange[0].change24h) : "none",
-      top_loser: byChange.length ? fmtTop(byChange[byChange.length - 1], byChange[byChange.length - 1].change24h) : "none",
+      top_gainer: byChange.length ? fmtTop1h(byChange[0], byChange[0].change1h) : "none",
+      top_loser: byChange.length ? fmtTop1h(byChange[byChange.length - 1], byChange[byChange.length - 1].change1h) : "none",
       ...(byChange.length
-        ? topFields(byChange[0], byChange[0].change24h, byChange[byChange.length - 1], byChange[byChange.length - 1].change24h)
+        ? topFields(byChange[0], byChange[0].change1h, byChange[byChange.length - 1], byChange[byChange.length - 1].change1h)
         : {
             top_gainer_token: "", top_gainer_address: "", top_gainer_pool: "", top_gainer_image: "",
             top_loser_token: "", top_loser_address: "", top_loser_pool: "", top_loser_image: "",

@@ -75,6 +75,23 @@ const pumpOnly = buildNarrativesByLaunchpad(pools.filter((x) => x.dexId === "pum
 check("Launchlab list is empty when no Launchlab pools", pumpOnly["raydium-launchlab"].length === 0);
 check("Empty pools give empty per-launchpad lists", Object.values(buildNarrativesByLaunchpad([])).every((list) => list.length === 0));
 
+// Hot now: top gainer / loser are ranked by 1h, not 24h.
+// OLDPEAK pumped +1000% in 24h but is down -20% in the last hour
+// (dead now); HOTNOW is only +5% in 24h but up +60% in the last hour.
+const hotPools = [
+  pool({ tokenAddress: "old1", tokenName: "Old Peak Dog", tokenSymbol: "OLDPEAK", fdvUsd: 50_000, change1h: -20, change24h: 1000, createdAt: new Date(now - 24 * h).toISOString() }),
+  pool({ tokenAddress: "hot1", tokenName: "Hot Dog", tokenSymbol: "HOTNOW", fdvUsd: 50_000, change1h: 60, change24h: 5, createdAt: new Date(now - h).toISOString() }),
+];
+const hotDog = buildNarrativeBoard(hotPools).find((n) => n.name === "Dog");
+check("Hot-now top gainer is HOTNOW (1h +60%), not OLDPEAK (24h +1000%)", hotDog.top_gainer.startsWith("HOTNOW") && hotDog.top_gainer.includes("(1h)") && hotDog.top_gainer.includes("+60.0%"));
+check("Hot-now top gainer address is HOTNOW mint", hotDog.top_gainer_address === "hot1");
+check("Hot-now top loser is OLDPEAK (1h -20%)", hotDog.top_loser.startsWith("OLDPEAK") && hotDog.top_loser.includes("(1h)") && hotDog.top_loser.includes("-20.0%"));
+check("Hot-now top loser address is OLDPEAK mint", hotDog.top_loser_address === "old1");
+const hotLeague = buildLaunchpadLeague(hotPools, now);
+const hotPump = hotLeague.rows.find((r) => r.id === "pump-fun");
+check("Launchpad hot-now top gainer is HOTNOW (1h)", hotPump.top_gainer.startsWith("HOTNOW") && hotPump.top_gainer.includes("(1h)"));
+check("Launchpad hot-now top loser is OLDPEAK (1h)", hotPump.top_loser.startsWith("OLDPEAK") && hotPump.top_loser.includes("(1h)"));
+
 const bonding = buildBondingRadar(pools, now);
 check("Bonding first is DOGE (score 206)", bonding[0].token === "DOGE" && approx(bonding[0].score, 206, 0.5));
 check("Bonding second is POPCAT (score 114)", bonding[1].token === "POPCAT" && approx(bonding[1].score, 114, 0.5));

@@ -38,7 +38,7 @@
     timeframes: { "narrative-board": "24h", "bonding-radar": "24h", "launchpad-league": "24h", "rug-board": "24h" },
     sorts: {
       "narrative-board": { key: "change", dir: "desc" },
-      "bonding-radar": { key: "change_24h", dir: "desc" },
+      "bonding-radar": { key: "change_1h", dir: "desc" },
       "launchpad-league": { key: "change", dir: "desc" },
       "rug-board": { key: "down", dir: "asc" },
     },
@@ -355,6 +355,43 @@
     }
   });
 
+  // Live updates: re-fetch /api/snapshot every 5 minutes, the same
+  // as the backend cache TTL (CACHE_TTL_SECONDS=300), so the page
+  // shows what is hot now, not a stale 24h peak. The refresh keeps
+  // the user's launchpad filter, sort, bonding page and page size:
+  // renderAll() reads them from `state` and only clamps the page.
+  // It pauses while the tab is hidden, and resumes when visible.
+  const REFRESH_MS = 300_000;
+  let lastFetchAt = 0;
+  let refreshInFlight = false;
+  const loadSnapshot = ({ initial = false } = {}) => {
+    if (refreshInFlight || (typeof document !== "undefined" && document.hidden)) return Promise.resolve(false);
+    refreshInFlight = true;
+    return fetch("/api/snapshot")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`snapshot failed with status ${r.status}`))))
+      .then((json) => {
+        lastFetchAt = Date.now();
+        data = json;
+        renderAll();
+        updateLastUpdated(json);
+        return true;
+      })
+      .catch((err) => {
+        // On a refresh failure keep the last good data on screen;
+        // only the very first load falls back to the empty state.
+        if (initial) {
+          data = emptySnapshot(`Live data unavailable (${err.message}), no data to show.`);
+          renderAll();
+          updateLastUpdated(data);
+        } else {
+          const status = $("#data-status");
+          if (status) status.textContent = `Live update failed (${err.message}), showing last good data.`;
+        }
+        return false;
+      })
+      .finally(() => { refreshInFlight = false; });
+  };
+
   // Show loading first, then live data from /api/snapshot only.
   // If live data fails, show the empty state with a clear error.
   // No fallback data, no invented tokens.
@@ -375,13 +412,10 @@
     updateLastUpdated(data);
   } else {
     showLoading();
-    fetch("/api/snapshot")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`snapshot failed with status ${r.status}`))))
-      .then((json) => { data = json; renderAll(); updateLastUpdated(json); })
-      .catch((err) => {
-        data = emptySnapshot(`Live data unavailable (${err.message}), no data to show.`);
-        renderAll();
-        updateLastUpdated(data);
-      });
+    loadSnapshot({ initial: true });
+    setInterval(() => { loadSnapshot(); }, REFRESH_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && Date.now() - lastFetchAt >= REFRESH_MS) loadSnapshot();
+    });
   }
 })();

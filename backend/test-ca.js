@@ -12,8 +12,8 @@ const pool = (over) => ({
 });
 
 const pools = [
-  pool({ tokenAddress: "DogMintAddress11111111111111111111111111", tokenName: "Dogecoin", tokenSymbol: "DOGE", fdvUsd: 60_000, change24h: 100, poolAddress: "addr1" }),
-  pool({ tokenAddress: "RugMintAddress22222222222222222222222222", tokenName: "Rug Dog", tokenSymbol: "RUGDOG", fdvUsd: 1_000, change24h: -96, poolAddress: "addr3" }),
+  pool({ tokenAddress: "DogMintAddress11111111111111111111111111", tokenName: "Dogecoin", tokenSymbol: "DOGE", fdvUsd: 60_000, change1h: 80, change24h: 100, poolAddress: "addr1" }),
+  pool({ tokenAddress: "RugMintAddress22222222222222222222222222", tokenName: "Rug Dog", tokenSymbol: "RUGDOG", fdvUsd: 1_000, change1h: -40, change24h: -96, poolAddress: "addr3" }),
 ];
 
 let failures = 0;
@@ -22,7 +22,7 @@ const looksLikeAddress = (v) => /^[A-Za-z0-9]{32,44}$/.test(v ?? "");
 
 const narratives = buildNarrativeBoard(pools);
 const dog = narratives.find((n) => n.name === "Dog");
-check("Dog top gainer label DOGE", dog.top_gainer.startsWith("DOGE"));
+check("Dog top gainer label DOGE (1h +80%)", dog.top_gainer.startsWith("DOGE") && dog.top_gainer.includes("(1h)") && dog.top_gainer.includes("+80.0%"));
 check("Dog top gainer address is the DOGE mint", dog.top_gainer_address === "DogMintAddress11111111111111111111111111");
 check("Dog top gainer address looks like a Solana address", looksLikeAddress(dog.top_gainer_address));
 check("Dog top gainer token DOGE", dog.top_gainer_token === "DOGE");
