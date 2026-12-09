@@ -12,6 +12,8 @@ check("source is error", snap.source === "error");
 check("narratives empty", Array.isArray(snap.narratives) && snap.narratives.length === 0);
 check("flat narratives_tokens empty", Array.isArray(snap.narratives_tokens) && snap.narratives_tokens.length === 0);
 check("flat narrativesTokensByLaunchpad empty", snap.narrativesTokensByLaunchpad && Object.values(snap.narrativesTokensByLaunchpad).every((list) => Array.isArray(list) && list.length === 0));
+check("flat launchpad_tokens empty", Array.isArray(snap.launchpad_tokens) && snap.launchpad_tokens.length === 0);
+check("flat launchpadTokensByLaunchpad empty", snap.launchpadTokensByLaunchpad && Object.values(snap.launchpadTokensByLaunchpad).every((list) => Array.isArray(list) && list.length === 0));
 check("bonding empty", Array.isArray(snap.bonding) && snap.bonding.length === 0);
 check("rugs empty", Array.isArray(snap.rugs) && snap.rugs.length === 0);
 check("launchpads are the 3 in scope, 0 tokens each",

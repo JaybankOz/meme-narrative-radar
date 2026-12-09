@@ -382,6 +382,29 @@ check("Flat board: Cat row carries its narrative and its price / FDV / liquidity
 check("Flat board: every row has a real contract address", flatRows.every((r) => /^[A-Za-z0-9]{32,44}$/.test(r.tokenAddress)));
 check("Flat board: at most 20 rows", buildNarrativeTokens([...Array(25)].map((_, i) => pool({ tokenAddress: `t${i}111111111111111111111111111111`, poolAddress: `addrT${i}`, tokenName: `Token Dog ${i}`, tokenSymbol: `TOK${i}`, fdvUsd: 10_000, reserveUsd: 1_000, change1h: 100 - i, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }))).length === 20);
 
+// --- Flat Launchpad League: one row per token, top 20 gainers ---
+// Same rules as the flat Narrative Board, with the launchpad as a
+// column next to the token. No tokens grouped into one launchpad
+// row, no top gainers crunched together in one cell.
+const { buildLaunchpadTokens, buildLaunchpadTokensByLaunchpad } = require("./aggregate");
+const lpFlatPools = [
+  pool({ tokenAddress: "lpPump111111111111111111111111111111", poolAddress: "addrLp1", tokenName: "Pump Dog", tokenSymbol: "PUMPDOG", fdvUsd: 50_000, reserveUsd: 5_000, priceUsd: 0.001, change1h: 120, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "lpLab1111111111111111111111111111111", poolAddress: "addrLp2", tokenName: "Lab Cat", tokenSymbol: "LABCAT", dexId: "raydium-launchlab", fdvUsd: 40_000, reserveUsd: 4_000, priceUsd: 0.002, change1h: 60, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "lpBonk11111111111111111111111111111", poolAddress: "addrLp3", tokenName: "Bonk Food", tokenSymbol: "BONKFOOD", dexId: "letsbonk-fun", fdvUsd: 30_000, reserveUsd: 3_000, priceUsd: 0.003, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "lpDead11111111111111111111111111111", poolAddress: "addrLp4", tokenName: "Dead Dog", tokenSymbol: "DEADLP", fdvUsd: 20_000, reserveUsd: 2_000, priceUsd: 0.004, change1h: -99, change6h: -99, change24h: -99, createdAt: new Date(now - h).toISOString() }),
+];
+const lpRows = buildLaunchpadTokens(lpFlatPools);
+check("Flat Launchpad League: 2 rows, one per positive token", lpRows.length === 2);
+check("Flat Launchpad League: sorted hottest first, PUMPDOG +120% first", lpRows[0].token === "PUMPDOG" && lpRows[0].change1h === 120);
+check("Flat Launchpad League: each row carries its launchpad", lpRows[0].launchpad === "pump-fun" && lpRows[0].launchpad_label === "Pump.fun" && lpRows[1].launchpad === "raydium-launchlab" && lpRows[1].launchpad_label === "Launchlab");
+check("Flat Launchpad League: flat 0% and dead tokens are not rows", !lpRows.some((r) => r.token === "BONKFOOD" || r.token === "DEADLP"));
+check("Flat Launchpad League: every row has a real contract address", lpRows.every((r) => /^[A-Za-z0-9]{32,44}$/.test(r.tokenAddress)));
+check("Flat Launchpad League: at most 20 rows", buildLaunchpadTokens([...Array(25)].map((_, i) => pool({ tokenAddress: `lp${i}11111111111111111111111111111`, poolAddress: `addrLpT${i}`, tokenName: `Token Dog ${i}`, tokenSymbol: `LPT${i}`, fdvUsd: 10_000, reserveUsd: 1_000, change1h: 100 - i, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }))).length === 20);
+const lpByLp = buildLaunchpadTokensByLaunchpad(lpFlatPools);
+check("Flat Launchpad League per launchpad: pump-fun has only PUMPDOG", lpByLp["pump-fun"].length === 1 && lpByLp["pump-fun"][0].token === "PUMPDOG");
+check("Flat Launchpad League per launchpad: launchlab has only LABCAT", lpByLp["raydium-launchlab"].length === 1 && lpByLp["raydium-launchlab"][0].token === "LABCAT");
+check("Flat Launchpad League per launchpad: letsbonk-fun empty, its only token is flat 0%", lpByLp["letsbonk-fun"].length === 0);
+
 
 console.log(`Stage 7 test: ${failures} failures.`);
 if (failures) process.exit(1);

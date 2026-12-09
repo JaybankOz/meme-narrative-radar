@@ -27,6 +27,8 @@
     narrativesTokensByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
     bonding: [],
     launchpads: emptyLaunchpads(),
+    launchpad_tokens: [],
+    launchpadTokensByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
     rugs: [],
     biggestLoser: null,
     ...(error ? { error } : {}),
@@ -41,7 +43,7 @@
     sorts: {
       "narrative-board": { key: "change1h", dir: "desc" },
       "bonding-radar": { key: "change_1h", dir: "desc" },
-      "launchpad-league": { key: "change", dir: "desc" },
+      "launchpad-league": { key: "change1h", dir: "desc" },
       "rug-board": { key: "down", dir: "asc" },
     },
   };
@@ -159,7 +161,7 @@
     if (prev) prev.disabled = state.bondingPage <= 1;
     const next = $("#bonding-next");
     if (next) next.disabled = state.bondingPage >= bondingPages;
-    $("#launchpad-league tbody").innerHTML = window.MNR.render.launchpads(data, state.timeframes["launchpad-league"], state.sorts["launchpad-league"]);
+    $("#launchpad-league tbody").innerHTML = window.MNR.render.launchpads(data, state.timeframes["launchpad-league"], state.sorts["launchpad-league"], state.launchpad);
     $("#rug-board tbody").innerHTML = window.MNR.render.rugs(data, state.timeframes["rug-board"], state.launchpad, state.sorts["rug-board"]);
     markActiveTimeColumns();
     markSortArrows();
@@ -245,11 +247,13 @@
     const flatTokens = [
       ...(data.narratives_tokens ?? []),
       ...Object.values(data.narrativesTokensByLaunchpad ?? {}).flat(),
+      ...(data.launchpad_tokens ?? []),
+      ...Object.values(data.launchpadTokensByLaunchpad ?? {}).flat(),
     ];
     for (const t of flatTokens) {
       if (!t.tokenAddress) continue;
       if (t.tokenAddress.toUpperCase() === needle || String(t.token).toUpperCase() === needle) {
-        rows.push({ token: t.token, tokenName: t.tokenName || t.token, tokenAddress: t.tokenAddress, poolAddress: t.poolAddress, imageUrl: t.imageUrl, narrative: t.narrative, launchpad: t.launchpad ?? "none yet", launchpad_label: t.launchpad_label ?? "none yet", price: t.price, fdv: t.fdv, liquidity: t.liquidity });
+        rows.push({ token: t.token, tokenName: t.tokenName || t.token, tokenAddress: t.tokenAddress, poolAddress: t.poolAddress, imageUrl: t.imageUrl, narrative: t.narrative ?? "none yet", launchpad: t.launchpad ?? "none yet", launchpad_label: t.launchpad_label ?? "none yet", price: t.price, fdv: t.fdv, liquidity: t.liquidity });
       }
     }
     const allNarratives = [
@@ -354,7 +358,7 @@
 
   const NUMERIC_SORTS = new Set([
     "change", "dollar", "tokens", "price", "fdv", "liquidity",
-    "change_1h", "change_6h", "change_24h", "volume_24h", "bonding_progress", "age",
+    "change1h", "change_1h", "change_6h", "change_24h", "volume_24h", "bonding_progress", "age",
     "fdv_change", "tokens_7d", "top_gainer",
     "value_destroyed", "liquidity_pulled", "liquidity_down",
   ]);

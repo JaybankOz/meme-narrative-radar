@@ -21,29 +21,6 @@
     return `<button type="button" class="token-btn" data-token="${escAttr(key)}"${addrAttr}><span class="token-cell-inner">${media}<span>${label}</span></span></button>`;
   };
 
-  // Top gainers cell: up to 3 distinct tokens, each on its own line,
-  // clickable when the backend supplied a real contract address.
-  // Falls back to the single top_gainer field for rows built without
-  // the top_gainers array. Top losers are not shown on the Narrative
-  // Board or Launchpad League: the backend still computes top_losers
-  // / top_loser, but the frontend never renders them there.
-  const topCell = (row) => {
-    const list = row.top_gainers;
-    if (Array.isArray(list)) {
-      if (!list.length) return "none";
-      return list.map((entry) => {
-        const label = entry.label ?? `${entry.token ?? ""} ${entry.change1h >= 0 ? "+" : ""}${Number(entry.change1h ?? 0).toFixed(1)}% (1h)`;
-        if (!entry.tokenAddress) return escAttr(label);
-        return tokenCell(label, entry.imageUrl, entry.tokenAddress);
-      }).join("<br>");
-    }
-    const label = row.top_gainer;
-    const address = row.top_gainer_address;
-    const imageUrl = row.top_gainer_image;
-    if (!label || label === "none" || !address) return label ?? "none";
-    return tokenCell(label, imageUrl, address);
-  };
-
   // Pagination helper, reusable for any board. Returns the page slice
   // plus total / pages / clamped page, so the UI can show "Page X of Y".
   const paginateRows = (rows, page = 1, pageSize = 10) => {
@@ -67,11 +44,6 @@
   };
 
   const bondingTotal = (data, launchpad) => (data.bonding ?? []).filter((r) => launchpad === "all" || r.launchpad === launchpad).length;
-
-  const parsePct = (s) => {
-    const m = String(s ?? "").match(/([+-]?\d+(?:\.\d+)?)%/);
-    return m ? parseFloat(m[1]) : 0;
-  };
 
   const parseAge = (s) => {
     const m = String(s ?? "").match(/^(\d+(?:\.\d+)?)\s*(m|h|d)$/);
@@ -143,24 +115,33 @@
       .join("");
   };
 
-  const renderLaunchpads = (data, timeframe, sort = { key: "change", dir: "desc" }) => {
-    const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
-    const fdvKey = timeframe === "1h" ? "fdv_change_1h" : timeframe === "6h" ? "fdv_change_6h" : "fdv_change_24h";
-    if (!data.launchpads?.length) return `<tr><td colspan="5">No live data yet.</td></tr>`;
-    const rows = sortRows(data.launchpads, sort, (r, k) => {
-      if (k === "change") return r[key];
-      if (k === "fdv_change") return r[fdvKey];
-      if (k === "label") return r.label;
-      if (k === "tokens_7d") return r.tokens_7d;
-      if (k === "top_gainer") return parsePct(r.top_gainer);
+  // Flat Launchpad League: one row per token, top gainers only,
+  // exactly like the flat Narrative Board. Tokens are NOT grouped
+  // by launchpad into one row with top gainers crunched together
+  // in one cell: each token is a standalone row, and its launchpad
+  // is a column next to it. Rows come from data.launchpad_tokens
+  // (top 20 positive 1h gainers, hottest first), or the
+  // per-launchpad list when the launchpad filter is on. No 0.0%
+  // tokens, no dead tokens: the backend only puts change1h > 0
+  // tokens in this list.
+  const renderLaunchpads = (data, timeframe, sort = { key: "change1h", dir: "desc" }, launchpad = "all") => {
+    const list = launchpad !== "all" && data.launchpadTokensByLaunchpad?.[launchpad]
+      ? data.launchpadTokensByLaunchpad[launchpad]
+      : data.launchpad_tokens;
+    if (!list?.length) return `<tr><td colspan="6">No gainers yet.</td></tr>`;
+    const rows = sortRows(list, sort, (r, k) => {
+      if (k === "change1h") return r.change1h ?? r.change_1h;
+      if (k === "token") return r.token;
+      if (k === "launchpad") return r.launchpad_label;
       return r[k];
     });
     return rows
       .map(
-        (r) => `<tr><td>${r.label}</td><td>${topCell(r)}</td>` +
-          `<td data-flash-key="lp:${r.id}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
-          `<td data-flash-key="lp:${r.id}:fdv_change" class="${F.pctClass(r[fdvKey])}">${F.fmtSignedUsd(r[fdvKey])}</td>` +
-          `<td>${r.tokens_7d.toLocaleString("en-US")}</td></tr>`
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td><td>${r.launchpad_label}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:change1h" class="${F.pctClass(r.change1h)}">${F.fmtPct(r.change1h)}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td></tr>`
       )
       .join("");
   };

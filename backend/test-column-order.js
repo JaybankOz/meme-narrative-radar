@@ -51,21 +51,36 @@ check("Sort by Token still puts DOGE before kittylick", sortedByToken.indexOf("D
 const emptyHtml = render.narratives({ narratives_tokens: [] }, "24h", { key: "change1h", dir: "desc" }, "all");
 check("Empty flat Narrative Board shows No gainers yet", emptyHtml.includes("No gainers yet"));
 
-const launchpads = [{
-  id: "pump-fun", label: "Pump.fun", change_1h: 1, change_6h: 2, change_24h: 3,
-  fdv_change_1h: 100, fdv_change_6h: 200, fdv_change_24h: 300, tokens_7d: 7, tokens_total: 7,
-  top_gainer: "DOGE +80.0% (1h)", top_gainer_token: "DOGE", top_gainer_address: "DogMintAddress11111111111111111111111111", top_gainer_pool: "addr1", top_gainer_image: "",
-  top_loser: "RUGDOG -40.0% (1h)", top_loser_token: "RUGDOG", top_loser_address: "RugMintAddress1111111111111111111111111", top_loser_pool: "addr2", top_loser_image: "",
-}];
-const lpHtml = render.launchpads({ launchpads }, "24h", { key: "change", dir: "desc" });
-const lpCells = cellTexts(lpHtml);
-check("Launchpad row order is Launchpad, Top gainers, Change, FDV change, Tokens",
-  lpCells.length === 5 && lpCells[0] === "Pump.fun" && lpCells[1].includes("DOGE") &&
-  lpCells[2].includes("3.0%") && lpCells[3].includes("300") && lpCells[4] === "7");
-check("Launchpad row has no top loser cell: RUGDOG is not rendered",
-  !lpHtml.includes("RUGDOG") && !lpHtml.includes("RugMintAddress1111111111111111111111111"));
-check("Launchpad top gainer is a clickable token button with its CA",
-  lpHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
+// Flat Launchpad League: one row per token, never 3 tokens stacked
+// in one cell. Columns: Token | Launchpad | 1h change | Price | FDV | Liquidity.
+const launchpadTokens = [
+  { token: "PUMPDOG", tokenName: "Pump Dog", tokenAddress: "LpPumpAddress11111111111111111111111", poolAddress: "addrLp1", imageUrl: "", narrative: "Dog", launchpad: "pump-fun", launchpad_label: "Pump.fun", change1h: 120, price: 0.001, fdv: 50_000, liquidity: 5_000 },
+  { token: "LABCAT", tokenName: "Lab Cat", tokenAddress: "LpLabAddress111111111111111111111111", poolAddress: "addrLp2", imageUrl: "", narrative: "Cat", launchpad: "raydium-launchlab", launchpad_label: "Launchlab", change1h: 60, price: 0.002, fdv: 40_000, liquidity: 4_000 },
+];
+const lpHtml = render.launchpads({ launchpad_tokens: launchpadTokens }, "24h", { key: "change1h", dir: "desc" }, "all");
+const lpRows = [...lpHtml.matchAll(/<tr>(.*?)<\/tr>/gs)].map((m) => cellTexts(m[0]));
+check("Launchpad League has one row per token, 2 rows for 2 tokens", lpRows.length === 2);
+check("Launchpad row order is Token, Launchpad, 1h change, Price, FDV, Liquidity",
+  lpRows[0].length === 6 && lpRows[0][0].includes("PUMPDOG") && lpRows[0][1] === "Pump.fun" &&
+  lpRows[0][2].includes("120.0%") && lpRows[0][3].includes("0.001") && lpRows[0][4].includes("50,000") && lpRows[0][5].includes("5,000"));
+check("Launchpad second row is the Launchlab token, with Launchlab as its launchpad",
+  lpRows[1][0].includes("LABCAT") && lpRows[1][1] === "Launchlab");
+check("Launchpad token is a clickable button with its CA",
+  lpHtml.includes('data-token-address="LpPumpAddress11111111111111111111111"') &&
+  lpHtml.includes('data-token-address="LpLabAddress111111111111111111111111"'));
+check("Launchpad row has no stacked tokens: each cell holds one token only",
+  !lpHtml.includes("<br>"));
+check("Launchpad League sorts by 1h change descending by default: hottest first",
+  lpHtml.indexOf("PUMPDOG") < lpHtml.indexOf("LABCAT"));
+// Launchpad filter: only that launchpad's tokens show.
+const lpFiltered = render.launchpads(
+  { launchpad_tokens: launchpadTokens, launchpadTokensByLaunchpad: { all: launchpadTokens, "pump-fun": [launchpadTokens[0]], "raydium-launchlab": [launchpadTokens[1]], "letsbonk-fun": [] } },
+  "24h", { key: "change1h", dir: "desc" }, "raydium-launchlab");
+check("Launchpad filter shows only that launchpad's tokens",
+  lpFiltered.includes("LABCAT") && !lpFiltered.includes("PUMPDOG"));
+// Empty flat list: no gainers yet, never a grouped row.
+const lpEmpty = render.launchpads({ launchpad_tokens: [] }, "24h", { key: "change1h", dir: "desc" }, "all");
+check("Empty flat Launchpad League shows No gainers yet", lpEmpty.includes("No gainers yet"));
 
 // Rug Board Risk cell is just "High risk": no "Suspected" and no
 // "not enough history" suffix, even for a first-seen rug row.
@@ -87,8 +102,8 @@ const headerOrder = (sectionId) => {
 };
 check("Narrative headers are token, narrative, change1h, price, fdv, liquidity",
   JSON.stringify(headerOrder("narrative-board")) === JSON.stringify(["token", "narrative", "change1h", "price", "fdv", "liquidity"]));
-check("Launchpad headers are label, top_gainer, change, fdv_change, tokens_7d",
-  JSON.stringify(headerOrder("launchpad-league")) === JSON.stringify(["label", "top_gainer", "change", "fdv_change", "tokens_7d"]));
+check("Launchpad headers are token, launchpad, change1h, price, fdv, liquidity",
+  JSON.stringify(headerOrder("launchpad-league")) === JSON.stringify(["token", "launchpad", "change1h", "price", "fdv", "liquidity"]));
 check("No Top losers header anywhere in index.html",
   !indexHtml.includes("Top loser") && !indexHtml.includes("top_loser"));
 check("Rug Board copy has no Suspected or not enough history wording",

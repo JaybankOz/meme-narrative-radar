@@ -391,6 +391,33 @@ const buildNarrativeTokensByLaunchpad = (pools, limit = 20) => {
   return map;
 };
 
+// Flat Launchpad League: NOT grouped by launchpad. Each row is ONE
+// token, the top gainers only, exactly like the flat Narrative Board.
+// Tokens are not grouped into one row just because they share a
+// launchpad, and top gainers are never crunched together in one
+// cell: each token is a standalone row, and its launchpad is a
+// column next to it. Same rules as buildNarrativeTokens: deduped
+// by tokenAddress (highest-liquidity pool), change1h strictly > 0
+// (a flat 0.0% token is not a gainer), no dead tokens (-90%+ on
+// any timeframe), no unreliable 1h moves (> +10,000%), one symbol
+// per list, sorted by 1h change descending, hottest first,
+// regardless of launchpad. Top 20 maximum. Entries are the same
+// shape as buildNarrativeTokens rows (they already carry
+// launchpad, launchpad_label and narrative), so the frontend
+// renders them the same way.
+const buildLaunchpadTokens = (pools, limit = 20) => buildNarrativeTokens(pools, limit);
+
+// Flat Launchpad League per launchpad, same top-20 positive-gainer
+// list recomputed from that launchpad's pools only. "all" is the
+// overall flat list. This is what the launchpad filter shows.
+const buildLaunchpadTokensByLaunchpad = (pools, limit = 20) => {
+  const map = { all: buildLaunchpadTokens(pools, limit) };
+  for (const { id } of Object.values(LAUNCHPADS)) {
+    map[id] = buildLaunchpadTokens(pools.filter((p) => tagLaunchpad(p.dexId, p).id === id), limit);
+  }
+  return map;
+};
+
 // Narrative Board per launchpad, recomputed from that launchpad's
 // pools only: volume-weighted change, dollar move in FDV, token count,
 // top gainer and top loser all come from the subset, never the whole.
@@ -531,4 +558,4 @@ const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   return rugs.sort((a, b) => b.value_destroyed - a.value_destroyed);
 };
 
-module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildNarrativeTokens, buildNarrativeTokensByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth, isDead, DEAD_DROP, dedupeByToken, selectTop3 };
+module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildNarrativeTokens, buildNarrativeTokensByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildLaunchpadTokens, buildLaunchpadTokensByLaunchpad, buildRugBoard, fdvAt, volumeGrowth, isDead, DEAD_DROP, dedupeByToken, selectTop3 };

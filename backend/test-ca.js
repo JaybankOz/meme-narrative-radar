@@ -68,10 +68,15 @@ const narrHtml = R.narratives({ narratives_tokens: [{ token: "DOGE", tokenName: 
 check("Narrative top gainer renders as a button with the CA", narrHtml.includes('data-token="DogMintAddress11111111111111111111111111"') && narrHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
 check("Narrative flat row shows its narrative next to the token", narrHtml.includes(">Dog<"));
 check("Narrative top loser is not rendered", !narrHtml.includes('data-token="RugMintAddress22222222222222222222222222"') && !narrHtml.includes("RUGDOG"));
-const lpHtml = R.launchpads({ launchpads: [pump] }, "24h", { key: "change", dir: "desc" });
-check("Launchpad top gainer renders as a button with the CA", lpHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
-const noneHtml = R.launchpads({ launchpads: [empty] }, "24h", { key: "change", dir: "desc" });
-check("Empty launchpad top gainer renders plain none, not a button", noneHtml.includes(">none<") && !noneHtml.includes("data-token-address"));
+// Flat Launchpad League: one row per token. The DOGE row carries
+// its CA as a clickable button, with its launchpad next to it;
+// RUGDOG is not in the flat list, so it must never render here.
+const lpHtml = R.launchpads({ launchpad_tokens: [{ token: "DOGE", tokenName: "Dogecoin", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "https://example.invalid/img.png", narrative: "Dog", launchpad: "pump-fun", launchpad_label: "Pump.fun", change1h: 80, price: 0.00001, fdv: 60_000, liquidity: 9_000 }] }, "24h", { key: "change1h", dir: "desc" }, "all");
+check("Launchpad top gainer renders as a button with the CA", lpHtml.includes('data-token="DogMintAddress11111111111111111111111111"') && lpHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
+check("Launchpad flat row shows its launchpad next to the token", lpHtml.includes(">Pump.fun<"));
+check("Launchpad top loser is not rendered", !lpHtml.includes('data-token="RugMintAddress22222222222222222222222222"') && !lpHtml.includes("RUGDOG"));
+const noneHtml = R.launchpads({ launchpad_tokens: [] }, "24h", { key: "change1h", dir: "desc" }, "all");
+check("Empty launchpad flat list renders No gainers yet, not a button", noneHtml.includes("No gainers yet") && !noneHtml.includes("data-token-address"));
 const bondHtml = R.bonding({ bonding: [{ token: "DOGE", tokenAddress: "DogMintAddress11111111111111111111111111", poolAddress: "addr1", imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.00001, fdv: 60000, liquidity: 9000, change_1h: 80, change_6h: 200, change_24h: 100, volume_24h: 48000, bonding_progress: 60, age: "35m" }] }, "24h", "all", { key: "change_24h", dir: "desc" }, { page: 1, pageSize: 10 });
 check("Bonding token renders as a button with the CA", bondHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
 
