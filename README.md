@@ -43,7 +43,7 @@ In Stage 8, the backend serves a live snapshot from `/api/snapshot`, cached for 
 
 This is REST polling, not a WebSocket stream. The page re-fetches `/api/snapshot` every 60 seconds and the backend cache expires after 60 seconds (`CACHE_TTL_SECONDS=60`), so a refresh after 60 seconds gets fresh CoinGecko data. The Last updated line shows seconds and a ticking "Xs ago" counter, and cells whose price or change moved on a refresh flash green (up) or red (down) for about 1.5 seconds.
 
-CoinGecko Pro data updates about every 45 seconds, so 60 seconds is that frequency rounded up. Polling faster would not give new data. A full snapshot build is 14 CoinGecko calls; at one build per minute that is 14 calls/min, well inside the Pro limit of 500 calls/min.
+CoinGecko Pro data updates about every 45 seconds, so 60 seconds is that frequency rounded up. Polling faster would not give new data. A full snapshot build is 19 CoinGecko calls (trending pages 1-4, dex pages 1-4 for each of the three launchpads, new pools pages 1-3); at one build per minute that is 19 calls/min, well inside the Pro limit of 500 calls/min.
 
 True 1-second streaming would need CoinGecko WebSocket (OnchainSimpleTokenPrice, Analyst and above, 0.1 credit per message). That cannot safely run in the browser, because the API key would leak, and it cannot run as a persistent connection on Vercel serverless. It would need a separate persistent server relay, which is out of scope for this Vercel deployment.
 

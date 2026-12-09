@@ -66,10 +66,10 @@ const dedupePools = (pools) => {
 // { pools, sources } where sources is one entry per CoinGecko call:
 // { label, count, status } with status "ok" or "failed: <message>".
 // Calls run in batches of 4 at a time (Promise.allSettled), not
-// strictly one after another, so a 14-call build finishes in a few
+// strictly one after another, so a 19-call build finishes in a few
 // seconds instead of ~10s+ and stays well under the Vercel 10s
 // serverless timeout. No pause between calls: with a Pro key the
-// limit is 500 calls/min and a build is only 14 calls. Without a
+// limit is 500 calls/min and a build is only 19 calls. Without a
 // key every onchain endpoint now returns 401, so the sources list
 // is how Vercel logs show that.
 // Solana only: every call is /networks/solana/... in backend/coingecko.js.
@@ -96,7 +96,7 @@ const runLimited = async (jobs, limit = 4) => {
 
 const fetchLivePools = async () => {
   const started = Date.now();
-  const trendingJobs = [1, 2, 3].map((page) => ({
+  const trendingJobs = [1, 2, 3, 4].map((page) => ({
     label: `trending page ${page}`,
     fn: () => client.getTrendingPools(page),
   }));
@@ -113,12 +113,12 @@ const fetchLivePools = async () => {
   }
   const restJobs = [];
   for (const dexId of ["pump-fun", "raydium-launchlab", "letsbonk-fun"]) {
-    for (let page = 1; page <= 3; page += 1) {
+    for (let page = 1; page <= 4; page += 1) {
       restJobs.push({ label: `dex ${dexId} page ${page}`, fn: () => client.getDexPools(dexId, page) });
     }
   }
   if (config.coingeckoApiKey) {
-    for (let page = 1; page <= 2; page += 1) {
+    for (let page = 1; page <= 3; page += 1) {
       restJobs.push({ label: `new pools page ${page}`, fn: () => client.getNewPools(page) });
     }
   }

@@ -18,8 +18,10 @@
 // A pool is bonding while fdvUsd < 100_000.
 //
 // Rug rule: price down 90% or more on ANY timeframe (1h, 6h or 24h),
-// plus a sharp liquidity drop. A token that fell 99% in the last
-// hour is dead even if its 24h change has not caught up yet.
+// plus a sharp liquidity drop. The threshold is -90% only: tokens
+// down 80-90% are NOT rugs and do not appear here. A token that fell
+// 99% in the last hour is dead even if its 24h change has not caught
+// up yet.
 // Liquidity drop = (reserveUsd - peakLiquidity) / peakLiquidity * 100.
 // On a pool's first sighting there is no peak history yet, so it is
 // marked isNew ("new, not enough history") and included on the price
@@ -30,7 +32,9 @@
 // fdv 1h ago, fdv 6h ago, fdv 24h ago) - fdvUsd.
 // Liquidity pulled = peakLiquidity - reserveUsd (0 when no peak yet).
 // Dead rule, shared by Bonding (exclusion) and Rug (inclusion):
-// down 90% or more on any timeframe means dead, not bonding.
+// down 90% or more on any timeframe means dead, not bonding. The Rug
+// Board threshold is the same -90%: more Rug tokens come from a
+// larger pool sample, not from lowering the threshold.
 const DEAD_DROP = -90;
 const isDead = (p) => p.change1h <= DEAD_DROP || p.change6h <= DEAD_DROP || p.change24h <= DEAD_DROP;
 const { tagNarrative, tagLaunchpad, LAUNCHPADS } = require("./tagging");
@@ -218,9 +222,10 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
 const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   const rugs = [];
   for (const pool of pools) {
-    // Dead on any timeframe (1h, 6h or 24h), not just 24h: a token
-    // that fell 99% in the last hour is a rug candidate now, even if
-    // its 24h change is only -50% so far.
+    // Dead on any timeframe (1h, 6h or 24h) at -90% or worse, not
+    // just 24h: a token that fell 99% in the last hour is a rug
+    // candidate now, even if its 24h change is only -50% so far.
+    // -80% to -90% is NOT a rug and is excluded here.
     if (!isDead(pool)) continue;
     // No reserve gate: a dead token with reserve 0.0 is exactly the
     // case the user described, no liquidity left, nothing in it again.

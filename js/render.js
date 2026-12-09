@@ -98,10 +98,10 @@
     });
     return rows
       .map(
-        (r) => `<tr><td>${r.name}</td>` +
+        (r) => `<tr><td>${r.name}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td>` +
           `<td data-flash-key="narr:${r.name}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
           `<td data-flash-key="narr:${r.name}:dollar" class="${F.pctClass(r[dollarKey])}">${F.fmtSignedUsd(r[dollarKey])}</td>` +
-          `<td>${r.tokens}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td></tr>`
+          `<td>${r.tokens}</td></tr>`
       )
       .join("");
   };
@@ -122,9 +122,9 @@
           `<td data-flash-key="bond:${r.tokenAddress}:change_1h" class="${F.pctClass(r.change_1h)}${timeframe === "1h" ? " active-col" : ""}">${F.fmtPct(r.change_1h)}</td>` +
           `<td data-flash-key="bond:${r.tokenAddress}:change_6h" class="${F.pctClass(r.change_6h)}${timeframe === "6h" ? " active-col" : ""}">${F.fmtPct(r.change_6h)}</td>` +
           `<td data-flash-key="bond:${r.tokenAddress}:change_24h" class="${F.pctClass(r.change_24h)}${timeframe === "24h" ? " active-col" : ""}">${F.fmtPct(r.change_24h)}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:volume_24h">${F.fmtUsd(r.volume_24h)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:volume_24h" class="col-volume">${F.fmtUsd(r.volume_24h)}</td>` +
           `<td>${r.bonding_progress.toFixed(1)}% to graduation</td>` +
-          `<td>${r.age}</td></tr>`
+          `<td class="col-age">${r.age}</td></tr>`
       )
       .join("");
   };
@@ -144,10 +144,10 @@
     });
     return rows
       .map(
-        (r) => `<tr><td>${r.label}</td>` +
+        (r) => `<tr><td>${r.label}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td>` +
           `<td data-flash-key="lp:${r.id}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
           `<td data-flash-key="lp:${r.id}:fdv_change" class="${F.pctClass(r[fdvKey])}">${F.fmtSignedUsd(r[fdvKey])}</td>` +
-          `<td>${r.tokens_7d.toLocaleString("en-US")}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td></tr>`
+          `<td>${r.tokens_7d.toLocaleString("en-US")}</td></tr>`
       )
       .join("");
   };

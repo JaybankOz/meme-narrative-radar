@@ -181,7 +181,9 @@ button[aria-pressed="true"] {
 }
 
 .table-scroll {
-  overflow-x: auto;
+  /* No horizontal scrolling: the table must fit the page width, so
+     there is no scrollbar / arrows at the bottom to slide. */
+  overflow-x: visible;
   border: 1px solid var(--border);
   border-radius: 0.4rem;
   background: var(--surface);
@@ -190,15 +192,21 @@ button[aria-pressed="true"] {
 table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 
 th,
 td {
-  padding: 0.32rem 0.5rem;
-  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--border);
   text-align: center;
   vertical-align: middle;
-  white-space: nowrap;
+  /* Wrap instead of forcing one long line: this is what makes the
+     table fit instead of overflowing sideways. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-size: 0.85rem;
 }
 
 ul {
@@ -218,6 +226,14 @@ td.active-col {
   outline: 1px solid var(--border);
 }
 
+/* Tokens / names start at the left edge of the table: the first
+   column (Narrative, Launchpad, Token) is left-aligned, the other
+   columns stay centred. */
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+
 .token-btn {
   min-height: 2rem;
   padding: 0.3rem 0.7rem;
@@ -226,6 +242,10 @@ td.active-col {
   background: var(--surface);
   font-weight: 650;
   cursor: pointer;
+  /* Token names wrap to a second line instead of stretching the table. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .sort-btn {
@@ -236,7 +256,8 @@ td.active-col {
   background: transparent;
   font-size: 0.9rem;
   font-weight: 650;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -273,8 +294,38 @@ td.active-col {
   color: var(--active-text);
 }
 
-tbody tr:last-child td {
-  border-bottom: 0;
+/* Every cell has all four borders (see th, td above); the last row
+   keeps its bottom border, so no rule removes it here. */
+
+/* Bonding Radar, compact: tighter cells, smaller text and buttons,
+   smaller coin images, so the 11-column table fits the page with
+   no horizontal slider at the bottom. Token stays first on the left. */
+#bonding-radar th,
+#bonding-radar td {
+  padding: 0.25rem 0.35rem;
+  font-size: 0.8rem;
+}
+
+#bonding-radar .token-btn {
+  min-height: 1.75rem;
+  padding: 0.2rem 0.5rem;
+}
+
+#bonding-radar .token-img,
+#bonding-radar .token-initial {
+  width: 16px;
+  height: 16px;
+}
+
+/* Normal desktop width and below: hide the Bonding Radar Age and
+   Volume 24h columns, so the table fits without sliding. They are
+   kept only on very wide screens (over 76rem). Sorting for the
+   columns that stay visible is unchanged. */
+@media (max-width: 76rem) {
+  #bonding-radar .col-age,
+  #bonding-radar .col-volume {
+    display: none;
+  }
 }
 
 /* 4. States */
@@ -318,6 +369,13 @@ tbody tr:last-child td {
   th,
   td {
     padding: 0.3rem 0.4rem;
+  }
+
+  /* Narrow screens: hide the Bonding Radar Age column so the widest
+     table (11 columns) still fits without sliding. The column is
+     kept on desktop. */
+  #bonding-radar .col-age {
+    display: none;
   }
 }
 
