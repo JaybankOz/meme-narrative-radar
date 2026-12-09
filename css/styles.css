@@ -306,6 +306,23 @@ td:first-child {
   font-size: 0.8rem;
 }
 
+/* Top gainers, compact: up to 3 tokens stack in one cell, so the
+   buttons are small and the row stays short. No horizontal scroll. */
+#narrative-board .token-btn,
+#launchpad-league .token-btn {
+  min-height: 1.75rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+#narrative-board .token-img,
+#narrative-board .token-initial,
+#launchpad-league .token-img,
+#launchpad-league .token-initial {
+  width: 16px;
+  height: 16px;
+}
+
 #bonding-radar .token-btn {
   min-height: 1.75rem;
   padding: 0.2rem 0.5rem;

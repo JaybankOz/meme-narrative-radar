@@ -21,25 +21,25 @@
     return `<button type="button" class="token-btn" data-token="${escAttr(key)}"${addrAttr}><span class="token-cell-inner">${media}<span>${label}</span></span></button>`;
   };
 
-  // Top gainers / top losers cell: up to 3 distinct tokens, each on
-  // its own line, clickable when the backend supplied a real contract
-  // address. Falls back to the single top_gainer / top_loser field
-  // for rows built without the top_gainers / top_losers arrays.
-  // A single-token narrative shows its token as gainer only and "—"
-  // as loser, never the same token on both sides.
-  const topCell = (row, kind) => {
-    const list = kind === "gainer" ? row.top_gainers : row.top_losers;
+  // Top gainers cell: up to 3 distinct tokens, each on its own line,
+  // clickable when the backend supplied a real contract address.
+  // Falls back to the single top_gainer field for rows built without
+  // the top_gainers array. Top losers are not shown on the Narrative
+  // Board or Launchpad League: the backend still computes top_losers
+  // / top_loser, but the frontend never renders them there.
+  const topCell = (row) => {
+    const list = row.top_gainers;
     if (Array.isArray(list)) {
-      if (!list.length) return kind === "loser" && row.top_gainer && row.top_gainer !== "none" ? "—" : "none";
+      if (!list.length) return "none";
       return list.map((entry) => {
         const label = entry.label ?? `${entry.token ?? ""} ${entry.change1h >= 0 ? "+" : ""}${Number(entry.change1h ?? 0).toFixed(1)}% (1h)`;
         if (!entry.tokenAddress) return escAttr(label);
         return tokenCell(label, entry.imageUrl, entry.tokenAddress);
       }).join("<br>");
     }
-    const label = kind === "gainer" ? row.top_gainer : row.top_loser;
-    const address = kind === "gainer" ? row.top_gainer_address : row.top_loser_address;
-    const imageUrl = kind === "gainer" ? row.top_gainer_image : row.top_loser_image;
+    const label = row.top_gainer;
+    const address = row.top_gainer_address;
+    const imageUrl = row.top_gainer_image;
     if (!label || label === "none" || !address) return label ?? "none";
     return tokenCell(label, imageUrl, address);
   };
@@ -99,19 +99,18 @@
     const list = launchpad !== "all" && data.narrativesByLaunchpad?.[launchpad]
       ? data.narrativesByLaunchpad[launchpad]
       : data.narratives;
-    if (!list?.length) return `<tr><td colspan="6">No tokens for this launchpad yet.</td></tr>`;
+    if (!list?.length) return `<tr><td colspan="5">No tokens for this launchpad yet.</td></tr>`;
     const rows = sortRows(list, sort, (r, k) => {
       if (k === "change") return r[key];
       if (k === "dollar") return r[dollarKey];
       if (k === "name") return r.name;
       if (k === "tokens") return r.tokens;
       if (k === "top_gainer") return parsePct(r.top_gainer);
-      if (k === "top_loser") return parsePct(r.top_loser);
       return r[k];
     });
     return rows
       .map(
-        (r) => `<tr><td>${r.name}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td>` +
+        (r) => `<tr><td>${r.name}</td><td>${topCell(r)}</td>` +
           `<td data-flash-key="narr:${r.name}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
           `<td data-flash-key="narr:${r.name}:dollar" class="${F.pctClass(r[dollarKey])}">${F.fmtSignedUsd(r[dollarKey])}</td>` +
           `<td>${r.tokens}</td></tr>`
@@ -145,19 +144,18 @@
   const renderLaunchpads = (data, timeframe, sort = { key: "change", dir: "desc" }) => {
     const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
     const fdvKey = timeframe === "1h" ? "fdv_change_1h" : timeframe === "6h" ? "fdv_change_6h" : "fdv_change_24h";
-    if (!data.launchpads?.length) return `<tr><td colspan="6">No live data yet.</td></tr>`;
+    if (!data.launchpads?.length) return `<tr><td colspan="5">No live data yet.</td></tr>`;
     const rows = sortRows(data.launchpads, sort, (r, k) => {
       if (k === "change") return r[key];
       if (k === "fdv_change") return r[fdvKey];
       if (k === "label") return r.label;
       if (k === "tokens_7d") return r.tokens_7d;
       if (k === "top_gainer") return parsePct(r.top_gainer);
-      if (k === "top_loser") return parsePct(r.top_loser);
       return r[k];
     });
     return rows
       .map(
-        (r) => `<tr><td>${r.label}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td>` +
+        (r) => `<tr><td>${r.label}</td><td>${topCell(r)}</td>` +
           `<td data-flash-key="lp:${r.id}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
           `<td data-flash-key="lp:${r.id}:fdv_change" class="${F.pctClass(r[fdvKey])}">${F.fmtSignedUsd(r[fdvKey])}</td>` +
           `<td>${r.tokens_7d.toLocaleString("en-US")}</td></tr>`

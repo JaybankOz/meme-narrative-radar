@@ -63,7 +63,9 @@ vm.runInContext(fs.readFileSync(`${__dirname}/../js/render.js`, "utf8"), sandbox
 const R = sandbox.window.MNR.render;
 const narrHtml = R.narratives({ narratives: [dog] }, "24h", { key: "change", dir: "desc" }, "all");
 check("Narrative top gainer renders as a button with the CA", narrHtml.includes('data-token="DogMintAddress11111111111111111111111111"') && narrHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
-check("Narrative top loser renders as a button with the CA", narrHtml.includes('data-token="RugMintAddress22222222222222222222222222"'));
+// Top losers are scrapped from the frontend: RUGDOG is still a
+// top loser in the backend data, but it must never render here.
+check("Narrative top loser is not rendered", !narrHtml.includes('data-token="RugMintAddress22222222222222222222222222"') && !narrHtml.includes("RUGDOG"));
 const lpHtml = R.launchpads({ launchpads: [pump] }, "24h", { key: "change", dir: "desc" });
 check("Launchpad top gainer renders as a button with the CA", lpHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
 const noneHtml = R.launchpads({ launchpads: [empty] }, "24h", { key: "change", dir: "desc" });

@@ -341,7 +341,7 @@
   const NUMERIC_SORTS = new Set([
     "change", "dollar", "tokens", "price", "fdv", "liquidity",
     "change_1h", "change_6h", "change_24h", "volume_24h", "bonding_progress", "age",
-    "fdv_change", "tokens_7d", "top_gainer", "top_loser",
+    "fdv_change", "tokens_7d", "top_gainer",
     "value_destroyed", "liquidity_pulled", "liquidity_down",
   ]);
 

@@ -10,7 +10,7 @@ Deploy this repo on Vercel, or run it locally with `npm start` and open http://1
 
 ## What it does
 
-- Narrative Board: narratives like Dog, Cat and AI, with volume weighted change, dollar move in FDV, token count, top gainer and top loser.
+- Narrative Board: narratives like Dog, Cat and AI, with volume weighted change, dollar move in FDV, token count, and top gainers (1h) only. Top losers were scrapped: only gaining tokens are shown here.
 - Bonding Radar: memecoins still on the bonding curve, ranked by speed. Score uses price change, volume growth and bonding progress. No holder data is used.
 - Launchpad League: Pump.fun, Launchlab and LetsBonk, in percent and in FDV dollars. Values use FDV, labelled FDV, because market cap is null on checked Launchlab pools.
 - Biggest Loser Launchpad: the launchpad with the biggest dollar loss today, with its top losing token.
