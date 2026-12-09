@@ -155,12 +155,16 @@
     }
   });
 
-  // Try the real sample file when served over http, fall back to embedded data on file://
+  // Stage 4: try the backend first, then the sample file, then embedded data.
+  // On file:// there is no backend, so it falls back straight to embedded data.
   renderAll();
   if (window.location.protocol !== "file:") {
-    fetch("data/sample.json")
-      .then((r) => r.json())
+    fetch("/api/snapshot")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no snapshot"))))
       .then((json) => { data = json; renderAll(); })
-      .catch(() => { /* keep embedded SAMPLE */ });
+      .catch(() => fetch("data/sample.json")
+        .then((r) => r.json())
+        .then((json) => { data = json; renderAll(); })
+        .catch(() => { /* keep embedded SAMPLE */ }));
   }
 })();
