@@ -143,23 +143,18 @@
     btn.setAttribute("aria-pressed", "true");
   };
 
-  const openTokenDetail = async (name) => {
-    const t = [...(data.bonding ?? []), ...(data.rugs ?? [])].find((x) => x.token === name);
-    const detail = $("#token-detail");
-    detail.hidden = false;
-    // Live detail for a real address not in the snapshot: ask the API.
-    const live = !t && window.location.protocol !== "file:" ? await fetch(`/api/token/${encodeURIComponent(name)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
-    const row = t ?? live;
-    if (!row) {
-      $("#detail-token").textContent = `Token: ${name} (not found)`;
-      $("#detail-narrative").textContent = "Narrative: none yet";
-      $("#detail-launchpad").textContent = "Launchpad: none yet";
-      $("#detail-body").innerHTML = `<tr><td colspan="4">No data for this token yet.</td></tr>`;
-      const chart = $("#detail-chart");
-      if (chart) chart.textContent = "Price chart: not available yet.";
-      detail.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
+  const renderDetailChart = (row) => {
+    const chart = $("#detail-chart");
+    if (!chart) return;
+    const svg = window.MNR.render.priceChart(row?.ohlcv);
+    if (svg) {
+      chart.innerHTML = svg;
+    } else {
+      chart.textContent = "Price chart: not available yet.";
     }
+  };
+
+  const fillDetail = (row, name) => {
     const detailToken = $("#detail-token");
     detailToken.textContent = `Token: ${row.token}`;
     if (row.imageUrl) {
@@ -176,11 +171,47 @@
     $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
       `${window.MNR.format.fmtUsd(row.fdv)}</td><td>${window.MNR.format.fmtUsd(row.liquidity)}</td>` +
       `<td>${(row.securityFlags ?? ["No security data available yet"]).join("; ")}</td></tr>`;
-    const chart = $("#detail-chart");
-    if (chart) chart.textContent = row.ohlcv?.length
-      ? `Price chart: ${row.ohlcv.length} daily candles loaded.`
-      : "Price chart: not available yet.";
+    renderDetailChart(row);
+  };
+
+  const openTokenDetail = async (name) => {
+    const t = [...(data.bonding ?? []), ...(data.rugs ?? [])].find((x) => x.token === name);
+    const detail = $("#token-detail");
+    detail.hidden = false;
     detail.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Snapshot rows have no ohlcv, so show their numbers at once and
+    // then fetch the chart by token address. The /api/token endpoint
+    // enriches a snapshot token with its OHLCV; on failure the
+    // snapshot numbers stay and the chart says not available yet.
+    if (t) {
+      fillDetail(t, name);
+      if (/^[A-Za-z0-9]{32,44}$/.test(t.tokenAddress ?? "") && window.location.protocol !== "file:") {
+        const chart = $("#detail-chart");
+        if (chart) chart.textContent = "Loading price chart…";
+        const enriched = await fetch(`/api/token/${encodeURIComponent(t.tokenAddress)}`)
+          .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        // Keep the snapshot numbers / narrative / launchpad (already
+        // tagged); only add the chart data from the live lookup.
+        if (enriched?.ohlcv?.length) fillDetail({ ...t, ohlcv: enriched.ohlcv }, name);
+        else renderDetailChart(t);
+      }
+      return;
+    }
+    // Token not in the snapshot: ask the API by address (or symbol,
+    // which returns 404 and falls through to the not-found state).
+    const live = window.location.protocol !== "file:"
+      ? await fetch(`/api/token/${encodeURIComponent(name)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      : null;
+    if (!live) {
+      $("#detail-token").textContent = `Token: ${name} (not found)`;
+      $("#detail-narrative").textContent = "Narrative: none yet";
+      $("#detail-launchpad").textContent = "Launchpad: none yet";
+      $("#detail-body").innerHTML = `<tr><td colspan="4">No data for this token yet.</td></tr>`;
+      const chart = $("#detail-chart");
+      if (chart) chart.textContent = "Price chart: not available yet.";
+      return;
+    }
+    fillDetail(live, name);
   };
 
   const NUMERIC_SORTS = new Set([

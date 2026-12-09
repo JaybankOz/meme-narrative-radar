@@ -2,7 +2,7 @@
 // e.g. /api/token/<solana address>
 // Uses the same shared snapshot + live lookup as the Node backend.
 const Cache = require("../../backend/cache");
-const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail } = require("../../backend/snapshot");
+const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail, enrichTokenWithOhlcv } = require("../../backend/snapshot");
 
 const cache = globalThis.__mnrCache ??= new Cache(Number(process.env.CACHE_TTL_SECONDS ?? 300));
 const looksLikeAddress = (value) => /^[A-Za-z0-9]{32,44}$/.test(value);
@@ -11,7 +11,7 @@ module.exports = async (req, res) => {
   const name = String(req.query?.name ?? "");
   const snapshot = await getSnapshot(cache);
   const token = findTokenInSnapshot(snapshot, name);
-  if (token) return res.status(200).json(token);
+  if (token) return res.status(200).json(await enrichTokenWithOhlcv(token));
   if (looksLikeAddress(name)) {
     try {
       return res.status(200).json(await getLiveTokenDetail(name));

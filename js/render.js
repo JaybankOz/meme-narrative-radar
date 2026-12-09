@@ -160,6 +160,48 @@
       .join("");
   };
 
+  // Price chart: a simple inline SVG line chart from OHLCV closes.
+  // ohlcv rows are [timestamp, open, high, low, close, volume] with
+  // the timestamp in seconds. Returns "" when there are fewer than
+  // 2 valid closes, so the caller shows "not available yet" instead
+  // of a fake line. No external chart library, no invented points.
+  const priceChart = (ohlcv) => {
+    const closes = (ohlcv ?? [])
+      .map((row) => {
+        if (!Array.isArray(row) || row.length < 5) return null;
+        const ts = Number(row[0]);
+        const close = Number(row[4]);
+        if (!Number.isFinite(ts) || !Number.isFinite(close)) return null;
+        return { ts: ts < 1e12 ? ts * 1000 : ts, close };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.ts - b.ts);
+    if (closes.length < 2) return "";
+    const width = 600;
+    const height = 180;
+    const padX = 8;
+    const padTop = 14;
+    const padBottom = 26;
+    const min = Math.min(...closes.map((c) => c.close));
+    const max = Math.max(...closes.map((c) => c.close));
+    const span = max - min || Math.abs(max) || 1;
+    const x = (i) => padX + (i * (width - padX * 2)) / (closes.length - 1);
+    const y = (v) => padTop + ((max - v) / span) * (height - padTop - padBottom);
+    const points = closes.map((c, i) => `${x(i).toFixed(1)},${y(c.close).toFixed(1)}`).join(" ");
+    const up = closes[closes.length - 1].close >= closes[0].close;
+    const fmtDate = (ts) => new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const first = fmtDate(closes[0].ts);
+    const last = fmtDate(closes[closes.length - 1].ts);
+    const latest = F.fmtPrice(closes[closes.length - 1].close);
+    return `<svg class="price-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Price chart, ${closes.length} daily candles, latest close ${latest}">` +
+      `<polyline points="${points}" fill="none" stroke="${up ? "#176b3a" : "#a52b2b"}" stroke-width="2" />` +
+      `<circle cx="${x(closes.length - 1).toFixed(1)}" cy="${y(closes[closes.length - 1].close).toFixed(1)}" r="3.5" fill="${up ? "#176b3a" : "#a52b2b"}" />` +
+      `<text x="${padX}" y="${height - 8}" font-size="12" fill="currentColor">${first}</text>` +
+      `<text x="${width - padX}" y="${height - 8}" font-size="12" text-anchor="end" fill="currentColor">${last}</text>` +
+      `<text x="${padX}" y="12" font-size="12" fill="currentColor">Latest close ${latest} (${closes.length} daily candles)</text>` +
+      `</svg>`;
+  };
+
   window.MNR.render = {
     narratives: renderNarratives,
     bonding: renderBonding,
@@ -168,5 +210,6 @@
     launchpads: renderLaunchpads,
     rugs: renderRugs,
     tokenCell,
+    priceChart,
   };
 })();

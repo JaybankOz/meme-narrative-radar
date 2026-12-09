@@ -387,3 +387,14 @@ tbody tr:last-child td {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Token Detail price chart (inline SVG from CoinGecko OHLCV closes) */
+#detail-chart {
+  color: var(--muted);
+}
+
+.price-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
