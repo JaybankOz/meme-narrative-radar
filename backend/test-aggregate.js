@@ -289,10 +289,47 @@ const ambPools = [
   pool({ tokenAddress: "ambGain1", poolAddress: "addrAmb3", tokenName: "Gain Dog", tokenSymbol: "GAINER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 10, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
 ];
 const ambDog = buildNarrativeBoard(ambPools).find((n) => n.name === "Dog");
-check("Ambiguous TRUMP gainers/losers carry different short-CA suffixes", ambDog.top_gainers.some((g) => g.label.includes("· GPtR")) && ambDog.top_losers.some((l) => l.label.includes("· 6p6x")));
-check("Ambiguous TRUMP entries keep different tokenAddresses", ambDog.top_gainers.find((g) => g.token === "TRUMP")?.tokenAddress !== ambDog.top_losers.find((l) => l.token === "TRUMP")?.tokenAddress);
-check("Ambiguous TRUMP entries carry their tokenName", ambDog.top_losers.find((l) => l.token === "TRUMP")?.tokenName === "Official Trump Dog");
-check("Non-duplicated GAINER gets no short-CA suffix", !ambDog.top_gainers.find((g) => g.token === "GAINER")?.label.includes("·"));
+// One symbol per row (new rule, supersedes the old short-CA-suffix
+// expectation): TRUMP +0.0% (gainer) vs TRUMP -1.2% (loser) must
+// appear only once in the row, on the more extreme side in absolute
+// terms, i.e. as the loser at -1.2%. The gainer TRUMP is dropped
+// from the top lists (it still counts in tokens / Change).
+const ambSymbols = [...ambDog.top_gainers, ...ambDog.top_losers].map((t) => t.token);
+check("Duplicate symbol: TRUMP appears only once across gainers and losers", ambSymbols.filter((t) => t === "TRUMP").length === 1);
+check("Duplicate symbol: the kept TRUMP is the loser at -1.2%", ambDog.top_losers.some((l) => l.token === "TRUMP" && l.change1h === -1.2) && !ambDog.top_gainers.some((g) => g.token === "TRUMP"));
+check("Duplicate symbol: kept TRUMP carries its tokenName", ambDog.top_losers.find((l) => l.token === "TRUMP")?.tokenName === "Official Trump Dog");
+check("Duplicate symbol: GAINER is still the top gainer", ambDog.top_gainer.startsWith("GAINER"));
+
+// --- Duplicate symbols, same side: KFK twice in gainers, bonk twice in losers ---
+// Live 2026-12-09 17:54 UTC: Cat gainers KFK +133.4% (BABC) and
+// KFK +111.3% (3GKb); Dog losers bonk -23.8% (ikkk) and bonk -20.3%
+// (GdFo). After the fix each symbol appears at most once per row,
+// the more extreme entry is kept, and the side is backfilled with
+// the next distinct symbol so it can still show 3 entries.
+const kfkPools = [
+  pool({ tokenAddress: "BABC11111111111111111111111111111111", poolAddress: "addrKfk1", tokenName: "KFK Cat", tokenSymbol: "KFK", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 133.4, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "3GKb22222222222222222222222222222222", poolAddress: "addrKfk2", tokenName: "KFK Cat Two", tokenSymbol: "KFK", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 111.3, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "kfkOther1", poolAddress: "addrKfk3", tokenName: "Other Cat", tokenSymbol: "OTHER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 50, change6h: 5, change24h: 5, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "kfkOther2", poolAddress: "addrKfk4", tokenName: "Other Two Cat", tokenSymbol: "OTHER2", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 20, change6h: 5, change24h: 5, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "kfkLose1", poolAddress: "addrKfk5", tokenName: "Lose Cat", tokenSymbol: "LOSECAT", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -10, change6h: -5, change24h: -5, createdAt: new Date(now - h).toISOString() }),
+];
+const kfkCat = buildNarrativeBoard(kfkPools).find((n) => n.name === "Cat");
+check("KFK appears only once in Cat top gainers", kfkCat.top_gainers.filter((g) => g.token === "KFK").length === 1);
+check("KFK kept is the +133.4% entry, not +111.3%", kfkCat.top_gainers.find((g) => g.token === "KFK")?.change1h === 133.4);
+check("KFK gainers are KFK and OTHER only (no backfill from the losers list)", kfkCat.top_gainers.map((g) => g.token).join(",") === "KFK,OTHER");
+check("KFK still counts in tokens (5 distinct tokens)", kfkCat.tokens === 5);
+
+const bonkPools = [
+  pool({ tokenAddress: "ikkk11111111111111111111111111111111", poolAddress: "addrBonk1", tokenName: "Bonk Dog", tokenSymbol: "bonk", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -23.8, change6h: -10, change24h: -10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "GdFo22222222222222222222222222222222", poolAddress: "addrBonk2", tokenName: "Bonk Dog Two", tokenSymbol: "bonk", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -20.3, change6h: -10, change24h: -10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "bonkGain1", poolAddress: "addrBonk3", tokenName: "Gain Dog", tokenSymbol: "GAINER", fdvUsd: 50_000, reserveUsd: 5_000, change1h: 30, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "bonkLose1", poolAddress: "addrBonk4", tokenName: "Lose Dog", tokenSymbol: "LOSE1", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -5, change6h: -5, change24h: -5, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "bonkLose2", poolAddress: "addrBonk5", tokenName: "Lose Two Dog", tokenSymbol: "LOSE2", fdvUsd: 50_000, reserveUsd: 5_000, change1h: -2, change6h: -5, change24h: -5, createdAt: new Date(now - h).toISOString() }),
+];
+const bonkDog = buildNarrativeBoard(bonkPools).find((n) => n.name === "Dog");
+check("bonk appears only once in Dog top losers", bonkDog.top_losers.filter((l) => l.token.toLowerCase() === "bonk").length === 1);
+check("bonk kept is the -23.8% entry, not -20.3%", bonkDog.top_losers.find((l) => l.token.toLowerCase() === "bonk")?.change1h === -23.8);
+check("bonk losers are bonk and LOSE1 only (no backfill from the gainers list)", bonkDog.top_losers.map((l) => l.token.toLowerCase()).join(",") === "bonk,lose1");
 
 
 console.log(`Stage 7 test: ${failures} failures.`);

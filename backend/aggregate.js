@@ -124,24 +124,44 @@ const topInfo = (pool, change) => ({
 // bad pool cannot skew the total; only the top-3 ranking excludes them.
 // If fewer than 3 non-dead losers remain, show only those, never
 // backfill with a dead token. If none remain, losers is [].
-// Each token appears at most once across both lists: a token in both
-// the top 3 and the bottom 3 (only possible when a narrative has
-// fewer than 6 distinct tokens) is kept only on the side where its
-// rank is more extreme; on a tie it stays on the gainer side when
-// its change is >= 0, otherwise on the loser side. So with 5 tokens
-// the lists are 3 gainers + 2 losers, with 2 tokens 1 + 1, and with
-// 1 token 1 gainer and no loser (top_loser "—").
-// Ambiguous symbols: two different mints can share a symbol (live:
-// TRUMP GPtR… vs TRUMP 6p6x…, NEURALESE 92rC… vs BCet…, TPC 9VGK…
-// vs 2kMG…). When a symbol appears more than once across the two
-// lists, each entry's label gets a short-CA suffix (first 4 chars of
-// its real mint), so the two tokens do not look identical. Different
-// addresses are never merged.
+// One symbol per row: a symbol (case-insensitive, tokenSymbol ||
+// token) appears AT MOST ONCE across BOTH top lists combined.
+// Different mints can share a symbol (live: KFK BABC… +133.4% and
+// KFK 3GKb… +111.3% both in Cat gainers; NEURALESE 92rC… and BCet…
+// both in AI gainers; bonk ikkk… -23.8% and bonk GdFo… -20.3% both
+// in Dog losers; TRUMP GPtR… in gainers and TRUMP 6p6x… in losers).
+// Users read the same name twice as a clash, even with a short-CA
+// suffix, so the suffix is not enough. When two mints share a
+// symbol, keep only one entry for that symbol in the row: the entry
+// with the more extreme 1h change in absolute terms, on its side
+// (highest change if both are gainers, lowest if both are losers).
+// The dropped entry still counts in `tokens` and in Change / Dollar;
+// it is only dropped from the top lists. The side that lost an entry
+// is backfilled with the next eligible token with a distinct symbol,
+// so a row can still show 3 gainers / 3 losers when enough distinct
+// symbols exist. So with 5 distinct tokens the lists are 3 gainers
+// + 2 losers, with 2 tokens 1 + 1, and with 1 token 1 gainer and no
+// loser (top_loser "—").
+// Ambiguous symbols: the short-CA suffix logic below is kept for
+// safety (e.g. the same symbol in different rows), but after the
+// one-symbol-per-row rule a symbol should not repeat within a row,
+// so the suffix should rarely trigger. Different addresses are never
+// merged.
+const symbolKey = (p) => (p.tokenSymbol || p.token || "").toLowerCase();
 const selectTop3 = (pools) => {
   const eligible = [...(pools ?? [])].filter((p) => !p.unreliable1h && !isDead(p)).sort((a, b) => b.change1h - a.change1h);
+  const asc = [...eligible].reverse();
+  // Step 1, rank partition (old logic, kept): each token is assigned
+  // to exactly one side. A token in both the top 3 and the bottom 3
+  // (only possible when a narrative has fewer than 6 distinct
+  // tokens) is kept only on the side where its rank is more extreme;
+  // on a rank tie it stays on the gainer side when its change is
+  // >= 0, otherwise on the loser side. So with 5 tokens the lists
+  // are 3 gainers + 2 losers, with 2 tokens 1 + 1, and with 1 token
+  // 1 gainer and no loser (top_loser "—").
   const n = eligible.length;
-  const gainers = [];
-  const losers = [];
+  let gainers = [];
+  let losers = [];
   eligible.forEach((pool, i) => {
     const gainerRank = i;
     const loserRank = n - 1 - i;
@@ -153,10 +173,59 @@ const selectTop3 = (pools) => {
     if (gainerRank < loserRank || (gainerRank === loserRank && pool.change1h >= 0)) gainers.push(pool);
     else losers.push(pool);
   });
+  // Step 2, one symbol per side: two different mints sharing a
+  // symbol can both land in the same list (KFK +133.4% and +111.3%
+  // both gainers; bonk -23.8% and -20.3% both losers). Keep only
+  // the most extreme entry for that symbol on that side: highest
+  // change for gainers, lowest for losers.
+  const dedupeSide = (list, keepHighest) => {
+    const seen = new Set();
+    return list.filter((p) => {
+      const k = symbolKey(p);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  };
+  gainers = dedupeSide(gainers, true);
+  losers = dedupeSide([...losers].sort((a, b) => a.change1h - b.change1h), false);
+  // Step 3, one symbol per row: a symbol in both lists (TRUMP
+  // +0.0% gainer vs TRUMP -1.2% loser) is kept only once, on the
+  // side where its 1h change is more extreme in absolute terms;
+  // on an absolute tie the gainer side wins when its change is
+  // >= 0. The dropped entry still counts in `tokens` and in
+  // Change / Dollar; it is only dropped from the top lists.
+  // The side that lost an entry is backfilled, if possible, with
+  // the next eligible token whose symbol is used in neither list.
+  const backfill = (list, ordered) => {
+    const used = new Set([...gainers, ...losers].map(symbolKey));
+    const out = [...list];
+    for (const p of ordered) {
+      if (out.length >= 3) break;
+      const k = symbolKey(p);
+      if (!k || used.has(k)) continue;
+      used.add(k);
+      out.push(p);
+    }
+    return out.sort((a, b) => (ordered === asc ? a.change1h - b.change1h : b.change1h - a.change1h));
+  };
+  for (;;) {
+    const gBySymbol = new Map(gainers.map((p) => [symbolKey(p), p]));
+    const dup = losers.find((p) => gBySymbol.has(symbolKey(p)));
+    if (!dup) break;
+    const g = gBySymbol.get(symbolKey(dup));
+    if (Math.abs(g.change1h) > Math.abs(dup.change1h) || (Math.abs(g.change1h) === Math.abs(dup.change1h) && g.change1h >= 0)) {
+      losers = losers.filter((p) => p !== dup);
+      losers = backfill(losers, asc);
+    } else {
+      gainers = gainers.filter((p) => p !== g);
+      gainers = backfill(gainers, eligible);
+    }
+  }
   const sortedLosers = [...losers].sort((a, b) => a.change1h - b.change1h);
   const symbolCounts = {};
   for (const p of [...gainers, ...sortedLosers]) {
-    const k = (p.tokenSymbol || p.token || "").toLowerCase();
+    const k = symbolKey(p);
     symbolCounts[k] = (symbolCounts[k] ?? 0) + 1;
   }
   const toInfo = (p) => {
