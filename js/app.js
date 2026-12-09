@@ -31,9 +31,9 @@
 
   const state = {
     launchpad: "all",
-    // Bonding Radar pagination: 10 / 20 / 50 per page, default 20.
+    // Bonding Radar pagination: 10 / 20 / 50 per page, default 10.
     bondingPage: 1,
-    bondingPageSize: 20,
+    bondingPageSize: 10,
     timeframes: { "narrative-board": "24h", "bonding-radar": "24h", "launchpad-league": "24h", "rug-board": "24h" },
     sorts: {
       "narrative-board": { key: "change", dir: "desc" },

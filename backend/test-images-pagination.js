@@ -66,7 +66,7 @@ check("paginate page 2 has 5 rows", render.paginateRows(bonding, 2, 20).pageRows
 check("paginate page 3 clamps to page 2", render.paginateRows(bonding, 3, 20).page === 2);
 check("paginate page size 10 gives 3 pages", render.paginateRows(bonding, 1, 10).pages === 3);
 check("paginate page size 50 gives 1 page", render.paginateRows(bonding, 1, 50).pages === 1);
-check("paginate invalid size falls back to 20", render.paginateRows(bonding, 1, 999).pageSize === 20);
+check("paginate invalid size falls back to 10", render.paginateRows(bonding, 1, 999).pageSize === 10);
 
 const html1 = render.bonding(data, "24h", "all", { key: "change_24h", dir: "desc" }, { page: 1, pageSize: 10 });
 check("render bonding page 1 size 10 shows 10 rows", (html1.match(/<tr>/g) ?? []).length === 10);

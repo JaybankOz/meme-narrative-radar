@@ -18,8 +18,8 @@
 
   // Pagination helper, reusable for any board. Returns the page slice
   // plus total / pages / clamped page, so the UI can show "Page X of Y".
-  const paginateRows = (rows, page = 1, pageSize = 20) => {
-    const size = [10, 20, 50].includes(pageSize) ? pageSize : 20;
+  const paginateRows = (rows, page = 1, pageSize = 10) => {
+    const size = [10, 20, 50].includes(pageSize) ? pageSize : 10;
     const total = rows.length;
     const pages = Math.max(1, Math.ceil(total / size));
     const safePage = Math.min(Math.max(1, page || 1), pages);
