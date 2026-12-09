@@ -99,8 +99,8 @@
     return rows
       .map(
         (r) => `<tr><td>${r.name}</td>` +
-          `<td class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
-          `<td class="${F.pctClass(r[dollarKey])}">${F.fmtSignedUsd(r[dollarKey])}</td>` +
+          `<td data-flash-key="narr:${r.name}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
+          `<td data-flash-key="narr:${r.name}:dollar" class="${F.pctClass(r[dollarKey])}">${F.fmtSignedUsd(r[dollarKey])}</td>` +
           `<td>${r.tokens}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td></tr>`
       )
       .join("");
@@ -116,13 +116,13 @@
       .map(
         (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
           `<td>${r.launchpad_label}</td>` +
-          `<td>${F.fmtPrice(r.price)}</td>` +
-          `<td>${F.fmtUsd(r.fdv)}</td>` +
-          `<td>${F.fmtUsd(r.liquidity)}</td>` +
-          `<td class="${F.pctClass(r.change_1h)}${timeframe === "1h" ? " active-col" : ""}">${F.fmtPct(r.change_1h)}</td>` +
-          `<td class="${F.pctClass(r.change_6h)}${timeframe === "6h" ? " active-col" : ""}">${F.fmtPct(r.change_6h)}</td>` +
-          `<td class="${F.pctClass(r.change_24h)}${timeframe === "24h" ? " active-col" : ""}">${F.fmtPct(r.change_24h)}</td>` +
-          `<td>${F.fmtUsd(r.volume_24h)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:change_1h" class="${F.pctClass(r.change_1h)}${timeframe === "1h" ? " active-col" : ""}">${F.fmtPct(r.change_1h)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:change_6h" class="${F.pctClass(r.change_6h)}${timeframe === "6h" ? " active-col" : ""}">${F.fmtPct(r.change_6h)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:change_24h" class="${F.pctClass(r.change_24h)}${timeframe === "24h" ? " active-col" : ""}">${F.fmtPct(r.change_24h)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:volume_24h">${F.fmtUsd(r.volume_24h)}</td>` +
           `<td>${r.bonding_progress.toFixed(1)}% to graduation</td>` +
           `<td>${r.age}</td></tr>`
       )
@@ -145,8 +145,8 @@
     return rows
       .map(
         (r) => `<tr><td>${r.label}</td>` +
-          `<td class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
-          `<td class="${F.pctClass(r[fdvKey])}">${F.fmtSignedUsd(r[fdvKey])}</td>` +
+          `<td data-flash-key="lp:${r.id}:change" class="${F.pctClass(r[key])}">${F.fmtPct(r[key])}</td>` +
+          `<td data-flash-key="lp:${r.id}:fdv_change" class="${F.pctClass(r[fdvKey])}">${F.fmtSignedUsd(r[fdvKey])}</td>` +
           `<td>${r.tokens_7d.toLocaleString("en-US")}</td><td>${topCell(r, "gainer")}</td><td>${topCell(r, "loser")}</td></tr>`
       )
       .join("");
@@ -167,8 +167,8 @@
         (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
           `<td>${r.launchpad_label}</td>` +
           `<td class="loss">${F.fmtPct(r[key])}</td>` +
-          `<td>${F.fmtUsd(r.value_destroyed)}</td>` +
-          `<td>${F.fmtUsd(r.liquidity_pulled)}</td>` +
+          `<td data-flash-key="rug:${r.tokenAddress}:value_destroyed">${F.fmtUsd(r.value_destroyed)}</td>` +
+          `<td data-flash-key="rug:${r.tokenAddress}:liquidity_pulled">${F.fmtUsd(r.liquidity_pulled)}</td>` +
           `<td class="loss">${F.fmtPct(r.liquidity_down)}</td>` +
           `<td class="high-risk">${r.risk}${r.history ? ` — ${r.history}` : ""}</td></tr>`
       )

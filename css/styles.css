@@ -399,6 +399,31 @@ tbody tr:last-child td {
   display: block;
 }
 
+/* LIVE indicator: green dot next to the "LIVE, updates every 60 seconds" note. */
+.live-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #176b3a;
+  margin-right: 0.3rem;
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Changed cells after a live refresh: brief green/red flash, ~1.5s. */
+.flash-up {
+  background: rgba(23, 107, 58, 0.25);
+}
+
+.flash-down {
+  background: rgba(165, 43, 43, 0.25);
+}
+
 /* Token Detail contract address: full CA must wrap, never overflow. */
 #detail-ca {
   overflow-wrap: anywhere;

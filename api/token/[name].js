@@ -4,7 +4,7 @@
 const Cache = require("../../backend/cache");
 const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail, enrichTokenWithOhlcv } = require("../../backend/snapshot");
 
-const cache = globalThis.__mnrCache ??= new Cache(Number(process.env.CACHE_TTL_SECONDS ?? 300));
+const cache = globalThis.__mnrCache ??= new Cache(Number(process.env.CACHE_TTL_SECONDS ?? 60));
 const looksLikeAddress = (value) => /^[A-Za-z0-9]{32,44}$/.test(value);
 
 module.exports = async (req, res) => {

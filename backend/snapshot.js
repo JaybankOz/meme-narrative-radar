@@ -22,8 +22,6 @@ const client = require("./coingecko");
 const { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
 const { LAUNCHPADS } = require("./tagging");
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 // Empty snapshot: the three launchpads in scope, listed with no data,
 // all other boards empty, biggest loser null. No numbers are invented.
 const buildEmptySnapshot = (error, sources = []) => ({
@@ -67,48 +65,70 @@ const dedupePools = (pools) => {
 // Fetch live pools, tolerating a failed endpoint. Returns
 // { pools, sources } where sources is one entry per CoinGecko call:
 // { label, count, status } with status "ok" or "failed: <message>".
-// Calls are sequential with a short pause, so unauthenticated requests
-// do not burst the rate limit. Without a key every onchain endpoint
-// now returns 401, so the sources list is how Vercel logs show that.
+// Calls run in batches of 4 at a time (Promise.allSettled), not
+// strictly one after another, so a 14-call build finishes in a few
+// seconds instead of ~10s+ and stays well under the Vercel 10s
+// serverless timeout. No pause between calls: with a Pro key the
+// limit is 500 calls/min and a build is only 14 calls. Without a
+// key every onchain endpoint now returns 401, so the sources list
+// is how Vercel logs show that.
 // Solana only: every call is /networks/solana/... in backend/coingecko.js.
-const fetchLivePools = async () => {
-  const pools = [];
-  const sources = [];
-  const tryFetch = async (label, fn) => {
-    try {
-      const rows = await fn();
-      console.log(`snapshot ${label}: ${rows.length} pools`);
-      sources.push({ label, count: rows.length, status: "ok" });
-      pools.push(...rows);
-    } catch (err) {
-      const status = `failed: ${err.message.slice(0, 120)}`;
-      console.log(`snapshot ${label}: ${status}`);
-      sources.push({ label, count: 0, status });
-    }
-    await sleep(config.coingeckoApiKey ? 250 : 200);
-  };
-  for (let page = 1; page <= 3; page += 1) {
-    await tryFetch(`trending page ${page}`, () => client.getTrendingPools(page));
+const runLimited = async (jobs, limit = 4) => {
+  const results = [];
+  for (let i = 0; i < jobs.length; i += limit) {
+    const batch = jobs.slice(i, i + limit);
+    const settled = await Promise.allSettled(batch.map((job) => job.fn()));
+    settled.forEach((result, idx) => {
+      const { label } = batch[idx];
+      if (result.status === "fulfilled") {
+        const rows = result.value ?? [];
+        console.log(`snapshot ${label}: ${rows.length} pools`);
+        results.push({ label, count: rows.length, status: "ok", rows });
+      } else {
+        const status = `failed: ${String(result.reason?.message ?? result.reason).slice(0, 120)}`;
+        console.log(`snapshot ${label}: ${status}`);
+        results.push({ label, count: 0, status, rows: [] });
+      }
+    });
   }
+  return results;
+};
+
+const fetchLivePools = async () => {
+  const started = Date.now();
+  const trendingJobs = [1, 2, 3].map((page) => ({
+    label: `trending page ${page}`,
+    fn: () => client.getTrendingPools(page),
+  }));
+  const trending = await runLimited(trendingJobs, 3);
+  let results = [...trending];
   // Early abort: if trending returned nothing and every trending call
   // failed (401 without a key, then 429 from the burst), the dex calls
   // will fail the same way. Skip them instead of burning the rate
   // limit and blowing the Vercel 10s serverless timeout.
-  if (pools.length === 0 && sources.every((s) => s.status !== "ok")) {
+  const trendingPools = trending.flatMap((r) => r.rows);
+  if (trendingPools.length === 0 && trending.every((s) => s.status !== "ok")) {
     console.log("snapshot: trending all failed, skipping dex/new pools");
-    return { pools: [], sources };
+    return { pools: [], sources: results.map(({ label, count, status }) => ({ label, count, status })) };
   }
+  const restJobs = [];
   for (const dexId of ["pump-fun", "raydium-launchlab", "letsbonk-fun"]) {
     for (let page = 1; page <= 3; page += 1) {
-      await tryFetch(`dex ${dexId} page ${page}`, () => client.getDexPools(dexId, page));
+      restJobs.push({ label: `dex ${dexId} page ${page}`, fn: () => client.getDexPools(dexId, page) });
     }
   }
   if (config.coingeckoApiKey) {
     for (let page = 1; page <= 2; page += 1) {
-      await tryFetch(`new pools page ${page}`, () => client.getNewPools(page));
+      restJobs.push({ label: `new pools page ${page}`, fn: () => client.getNewPools(page) });
     }
   }
-  return { pools: dedupePools(pools.filter((p) => p.fdvUsd > 0)), sources };
+  results = [...results, ...(await runLimited(restJobs, 4))];
+  const pools = results.flatMap((r) => r.rows);
+  console.log(`snapshot build: ${pools.length} pools in ${Date.now() - started}ms`);
+  return {
+    pools: dedupePools(pools.filter((p) => p.fdvUsd > 0)),
+    sources: results.map(({ label, count, status }) => ({ label, count, status })),
+  };
 };
 
 const buildLiveSnapshot = async (cache) => {

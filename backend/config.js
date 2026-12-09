@@ -11,7 +11,7 @@ const config = {
   // "demo" (default, Analyst / demo key) or "pro". Decides the base URL
   // and the header name in backend/coingecko.js. Never log the key.
   coingeckoApiTier: (process.env.COINGECKO_API_TIER ?? "demo").toLowerCase() === "pro" ? "pro" : "demo",
-  cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS ?? 300),
+  cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS ?? 60),
   rootDir,
 };
 

@@ -50,15 +50,57 @@
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => [...document.querySelectorAll(sel)];
 
+  // Last updated shows seconds and a ticking "Xs ago" counter, so the
+  // page visibly moves every second even between 60s data refreshes.
+  let lastUpdatedAt = 0;
+  let lastUpdatedSnapshot = null;
   const updateLastUpdated = (snapshot) => {
+    lastUpdatedSnapshot = snapshot;
     const el = $("#last-updated");
     if (!el) return;
     const when = snapshot.updated ?? snapshot.updatedAt;
-    el.textContent = when
-      ? `Last updated: ${new Date(when).toLocaleString()} (${snapshot.source ?? "error"})`
-      : "Last updated: not yet loaded";
+    if (!when) {
+      el.textContent = "Last updated: not yet loaded";
+      lastUpdatedAt = 0;
+    } else {
+      lastUpdatedAt = new Date(when).getTime();
+      const d = new Date(when);
+      const ago = Math.max(0, Math.round((Date.now() - lastUpdatedAt) / 1000));
+      el.textContent = `Last updated: ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} (${snapshot.source ?? "error"}, ${ago}s ago)`;
+    }
     const status = $("#data-status");
     if (status) status.textContent = snapshot.error ?? "";
+  };
+  const tickAgo = () => { if (lastUpdatedSnapshot) updateLastUpdated(lastUpdatedSnapshot); };
+
+  // Flash changed cells after a refresh: capture the old cell text
+  // (keyed by data-flash-key, set in render.js) before re-rendering,
+  // then highlight cells whose text changed, green if the number went
+  // up, red if it went down, fading after ~1.5s. No flash on first load.
+  let prevFlash = new Map();
+  const captureFlash = () => {
+    prevFlash = new Map([...document.querySelectorAll("[data-flash-key]")].map((el) => [el.dataset.flashKey, el.textContent.trim()]));
+  };
+  const numOf = (s) => {
+    const m = String(s ?? "").replace(/[^0-9.\-]/g, "");
+    const n = parseFloat(m);
+    return Number.isFinite(n) ? n : null;
+  };
+  const applyFlash = () => {
+    document.querySelectorAll("[data-flash-key]").forEach((el) => {
+      const oldText = prevFlash.get(el.dataset.flashKey);
+      const newText = el.textContent.trim();
+      if (oldText === undefined || oldText === newText) return;
+      const oldNum = numOf(oldText);
+      const newNum = numOf(newText);
+      const cls = oldNum !== null && newNum !== null
+        ? (newNum > oldNum ? "flash-up" : newNum < oldNum ? "flash-down" : null)
+        : "flash-up";
+      if (!cls) return;
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 1500);
+    });
+    prevFlash = new Map();
   };
 
   // Daily Recap is always rendered from the live snapshot, even when
@@ -355,13 +397,15 @@
     }
   });
 
-  // Live updates: re-fetch /api/snapshot every 5 minutes, the same
-  // as the backend cache TTL (CACHE_TTL_SECONDS=300), so the page
-  // shows what is hot now, not a stale 24h peak. The refresh keeps
-  // the user's launchpad filter, sort, bonding page and page size:
-  // renderAll() reads them from `state` and only clamps the page.
-  // It pauses while the tab is hidden, and resumes when visible.
-  const REFRESH_MS = 300_000;
+  // Live updates: re-fetch /api/snapshot every 60 seconds, the same
+  // as the backend cache TTL (CACHE_TTL_SECONDS=60), so the page
+  // shows what is hot now, not a stale snapshot. 60s is the Pro
+  // update frequency (~45s) rounded up; polling faster would not
+  // give new data. The refresh keeps the user's launchpad filter,
+  // sort, bonding page and page size: renderAll() reads them from
+  // `state` and only clamps the page. It pauses while the tab is
+  // hidden, and resumes when visible.
+  const REFRESH_MS = 60_000;
   let lastFetchAt = 0;
   let refreshInFlight = false;
   const loadSnapshot = ({ initial = false } = {}) => {
@@ -371,8 +415,10 @@
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`snapshot failed with status ${r.status}`))))
       .then((json) => {
         lastFetchAt = Date.now();
+        captureFlash();
         data = json;
         renderAll();
+        applyFlash();
         updateLastUpdated(json);
         return true;
       })
@@ -414,6 +460,7 @@
     showLoading();
     loadSnapshot({ initial: true });
     setInterval(() => { loadSnapshot(); }, REFRESH_MS);
+    setInterval(tickAgo, 1000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && Date.now() - lastFetchAt >= REFRESH_MS) loadSnapshot();
     });

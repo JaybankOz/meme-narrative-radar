@@ -5,7 +5,7 @@
 const PEAK_KEEP_MS = 24 * 60 * 60 * 1000;
 
 class Cache {
-  constructor(ttlSeconds = 300) {
+  constructor(ttlSeconds = 60) {
     this.ttlMs = ttlSeconds * 1000;
     this.snapshot = null;
     this.snapshotAt = 0;

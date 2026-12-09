@@ -6,7 +6,7 @@
 const Cache = require("../backend/cache");
 const { getSnapshot } = require("../backend/snapshot");
 
-const cache = globalThis.__mnrCache ??= new Cache(Number(process.env.CACHE_TTL_SECONDS ?? 300));
+const cache = globalThis.__mnrCache ??= new Cache(Number(process.env.CACHE_TTL_SECONDS ?? 60));
 
 module.exports = async (req, res) => {
   const snapshot = await getSnapshot(cache);
