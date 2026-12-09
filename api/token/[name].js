@@ -1,5 +1,5 @@
 // Vercel serverless function for GET /api/token/:name
-// e.g. /api/token/FAKEDOG or /api/token/<solana address>
+// e.g. /api/token/<solana address>
 // Uses the same shared snapshot + live lookup as the Node backend.
 const Cache = require("../../backend/cache");
 const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail } = require("../../backend/snapshot");

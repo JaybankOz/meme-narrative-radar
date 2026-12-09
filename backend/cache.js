@@ -1,6 +1,6 @@
 // cache.js - in-memory cache with a timestamp, plus the peak store.
-// Stage 4 only: it holds the sample snapshot. No CoinGecko calls yet.
-// Stage 8 will fill the peak store from real snapshots.
+// In-memory cache with a timestamp, plus the peak store.
+// No CoinGecko calls here. The peak store is filled from live snapshots.
 // Peak store shape per pool: { timestamp, fdv_usd, reserve_in_usd }, kept 24h.
 const PEAK_KEEP_MS = 24 * 60 * 60 * 1000;
 
@@ -29,7 +29,7 @@ class Cache {
     return snapshot;
   }
 
-  // Record a peak sample for one pool. Called by the snapshot refresh in Stage 8.
+  // Record a peak for one pool. Called by the snapshot refresh in Stage 8.
   recordPeak(poolId, { fdv_usd, reserve_in_usd }) {
     const now = Date.now();
     const list = this.peaks.get(poolId) ?? [];

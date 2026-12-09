@@ -101,6 +101,7 @@ const buildBondingRadar = (pools, now = Date.now()) => {
         tokenName: p.tokenName,
         tokenAddress: p.tokenAddress,
         poolAddress: p.poolAddress,
+        imageUrl: p.imageUrl ?? "",
         launchpad: launchpad.id,
         launchpad_label: launchpad.label,
         inferred: launchpad.inferred,
@@ -148,7 +149,7 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
   });
   // Biggest loser only when a launchpad actually had tokens and
   // actually lost dollars. Otherwise null: the frontend shows
-  // "No losing launchpad today", never a fake dollar loss.
+  // "No losing launchpad today", never an invented dollar loss.
   const losers = rows.filter((r) => (r.tokens_total ?? 0) > 0 && r.fdv_change_24h < 0);
   const biggestLoser = losers.sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0] ?? null;
   return { rows, biggestLoser };
@@ -173,6 +174,7 @@ const buildRugBoard = (pools, getPeak, now = Date.now()) => {
       tokenName: pool.tokenName,
       tokenAddress: pool.tokenAddress,
       poolAddress: pool.poolAddress,
+      imageUrl: pool.imageUrl ?? "",
       launchpad: launchpad.id,
       launchpad_label: launchpad.label,
       price: pool.priceUsd,

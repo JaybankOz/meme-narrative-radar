@@ -10,7 +10,7 @@
 // Without a key, trending pools still answer sometimes, but CoinGecko
 // rate-limits unauthenticated calls hard (401 after a small burst).
 // new_pools always needs a key. The snapshot builder tolerates a
-// failed endpoint and falls back to the sample snapshot.
+// failed endpoint and returns an empty error snapshot instead.
 //
 // Logging: endpoint, status and time only. The key is never logged,
 // never returned to the frontend, and never put in an error message.
@@ -49,7 +49,7 @@ const requestJson = async (path, params = {}) => {
     if (!res.ok) {
       const message = body?.status?.error_message ?? body?.error ?? `CoinGecko request failed with status ${res.status}`;
       // No retry: the snapshot builder tolerates a failed endpoint and
-      // falls back to cached / sample data. Retrying a 429 from a
+      // falls back to cached live data, or an empty error snapshot. Retrying a 429 from a
       // shared, rate-limited IP only makes the limit worse.
       throw new CoinGeckoError(res.status, message, path);
     }
@@ -89,6 +89,7 @@ const normalizePool = (pool, included = new Map()) => {
     tokenAddress,
     token: symbol || name,
     tokenName: name,
+    imageUrl: baseAttr.image_url ?? a.image_url ?? "",
     tokenSymbol: symbol,
     dexId: rel.dex?.data?.id ?? "",
     dexName: included.get(rel.dex?.data?.id ?? "")?.attributes?.name ?? rel.dex?.data?.id ?? "",
@@ -163,6 +164,7 @@ const getToken = async (address) => {
     symbol: a.symbol ?? "",
     priceUsd: num(a.price_usd),
     fdvUsd: num(a.fdv_usd),
+    imageUrl: a.image_url ?? "",
     volume24h: num(a.volume_usd?.h24),
     change24h: num(a.price_change_percentage?.h24),
     topPools,

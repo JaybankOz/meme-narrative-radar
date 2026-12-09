@@ -55,6 +55,18 @@
     <section id="bonding-radar">
       <h2>Bonding Radar</h2>
       <p>Memecoins still on the bonding curve and going up fast, ranked by speed. Score uses price change, volume growth and bonding progress. Holder data is not used.</p>
+      <div class="pagination-controls" role="group" aria-label="Bonding Radar pagination">
+        <label for="bonding-page-size">Show
+          <select id="bonding-page-size">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+          </select>
+          per page</label>
+        <button type="button" id="bonding-prev">Previous</button>
+        <span id="bonding-page-label" aria-live="polite">Page 1 of 1</span>
+        <button type="button" id="bonding-next">Next</button>
+      </div>
       <div class="table-scroll">
         <table>
           <thead>
@@ -139,10 +151,7 @@
           </thead>
           <tbody id="detail-body">
             <tr>
-              <td>$0.000000</td>
-              <td>$0</td>
-              <td>$0</td>
-              <td>No security data available yet</td>
+              <td colspan="4">No token selected yet.</td>
             </tr>
           </tbody>
         </table>

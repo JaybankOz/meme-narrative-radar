@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "node --watch backend/server.js",
     "start": "node backend/server.js",
-    "test": "node backend/test-tagging.js && node backend/test-aggregate.js",
+    "test": "node backend/test-tagging.js && node backend/test-aggregate.js && node backend/test-empty-snapshot.js && node backend/test-images-pagination.js",
     "test:coingecko": "node backend/test-coingecko.js"
   },
-  "version": "0.8.0"
+  "version": "0.9.1"
 }

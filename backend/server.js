@@ -1,5 +1,5 @@
 // server.js - Stage 8 backend. Live CoinGecko data via backend/snapshot.js,
-// cached, with sample fallback. Serves the static frontend too.
+// cached, with an empty error snapshot when live data fails. Serves the static frontend too.
 // Run it with: npm start
 // Then open: http://127.0.0.1:3000
 const http = require("node:http");

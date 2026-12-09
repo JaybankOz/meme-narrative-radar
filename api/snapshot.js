@@ -1,8 +1,8 @@
 // Vercel serverless function for GET /api/snapshot
 // Uses the same shared builder as the Node backend (backend/snapshot.js),
 // with a module-level cache so warm invocations reuse the snapshot.
-// On a cold start, or when live data fails, it falls back to the
-// sample snapshot with source "sample" and an error note, never blank.
+// On a cold start, or when live data fails, it returns an empty
+// error snapshot with source "error" and an error note, never invented data.
 const Cache = require("../backend/cache");
 const { getSnapshot } = require("../backend/snapshot");
 

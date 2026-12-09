@@ -63,7 +63,7 @@ check("Launchlab change24h 50", approx(rows.find((r) => r.id === "raydium-launch
 check("LetsBonk dollar24h ~1818", approx(rows.find((r) => r.id === "letsbonk-fun").fdv_change_24h, 1_818, 5));
 check("Biggest loser is Pump.fun", biggestLoser.id === "pump-fun");
 // No real loser: all launchpads up or empty -> biggestLoser must be null,
-// never a fake value. Use only up pools.
+// never an invented value. Use only up pools.
 const upPools = pools.filter((x) => x.change24h >= 0);
 const upLeague = buildLaunchpadLeague(upPools, now);
 check("Biggest loser is null when no launchpad lost money", upLeague.biggestLoser === null);

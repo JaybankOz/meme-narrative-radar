@@ -2,7 +2,7 @@
 // backend/snapshot.js builds the snapshot, this file only serves it.
 // GET /api/health -> { ok: true, stage, coingecko: hasKey, ... }
 // GET /api/snapshot -> live snapshot when fresh, cached snapshot when
-//   still fresh, last good snapshot or sample snapshot when live fails.
+//   still fresh, last good live snapshot, or an empty error snapshot when live fails.
 // GET /api/token/:address -> one token from the snapshot, or a live
 //   CoinGecko lookup for a real Solana address, or 404.
 const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail } = require("./snapshot");

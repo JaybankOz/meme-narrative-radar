@@ -2,8 +2,43 @@
 (() => {
   const F = window.MNR.format;
 
-  const tokenCell = (token) =>
-    `<button type="button" class="token-btn" data-token="${token}">${token}</button>`;
+  // Coin images come from CoinGecko data (image_url on the token),
+  // not from CSS. If there is no image, or it fails to load, the
+  // <img> is removed and only the token name / initial shows.
+  // Never a fake logo, never a broken image icon.
+  const escAttr = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const tokenCell = (token, imageUrl) => {
+    const label = String(token ?? "");
+    const initial = label.charAt(0).toUpperCase() || "?";
+    const media = imageUrl
+      ? `<img class="token-img" src="${escAttr(imageUrl)}" alt="" loading="lazy" onerror="this.remove()">`
+      : `<span class="token-initial" aria-hidden="true">${initial}</span>`;
+    return `<button type="button" class="token-btn" data-token="${escAttr(label)}"><span class="token-cell-inner">${media}<span>${label}</span></span></button>`;
+  };
+
+  // Pagination helper, reusable for any board. Returns the page slice
+  // plus total / pages / clamped page, so the UI can show "Page X of Y".
+  const paginateRows = (rows, page = 1, pageSize = 20) => {
+    const size = [10, 20, 50].includes(pageSize) ? pageSize : 20;
+    const total = rows.length;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const safePage = Math.min(Math.max(1, page || 1), pages);
+    const start = (safePage - 1) * size;
+    return { pageRows: rows.slice(start, start + size), total, pages, page: safePage, pageSize: size };
+  };
+
+  const bondingRows = (data, timeframe, launchpad, sort) => {
+    const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
+    const filtered = (data.bonding ?? []).filter((r) => launchpad === "all" || r.launchpad === launchpad);
+    return sortRows(filtered, sort ?? { key, dir: "desc" }, (r, k) => {
+      if (k === "token") return r.token;
+      if (k === "launchpad") return r.launchpad_label;
+      if (k === "age") return parseAge(r.age);
+      return r[k];
+    });
+  };
+
+  const bondingTotal = (data, launchpad) => (data.bonding ?? []).filter((r) => launchpad === "all" || r.launchpad === launchpad).length;
 
   const parsePct = (s) => {
     const m = String(s ?? "").match(/([+-]?\d+(?:\.\d+)?)%/);
@@ -31,6 +66,7 @@
   const renderNarratives = (data, timeframe, sort = { key: "change", dir: "desc" }) => {
     const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
     const dollarKey = timeframe === "1h" ? "dollar_1h" : timeframe === "6h" ? "dollar_6h" : "dollar_24h";
+    if (!data.narratives?.length) return `<tr><td colspan="6">No live data yet.</td></tr>`;
     const rows = sortRows(data.narratives, sort, (r, k) => {
       if (k === "change") return r[key];
       if (k === "dollar") return r[dollarKey];
@@ -50,19 +86,15 @@
       .join("");
   };
 
-  const renderBonding = (data, timeframe, launchpad, sort) => {
+  const renderBonding = (data, timeframe, launchpad, sort, pagination) => {
     const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
-    const filtered = data.bonding.filter((r) => launchpad === "all" || r.launchpad === launchpad);
-    const rows = sortRows(filtered, sort ?? { key, dir: "desc" }, (r, k) => {
-      if (k === "token") return r.token;
-      if (k === "launchpad") return r.launchpad_label;
-      if (k === "age") return parseAge(r.age);
-      return r[k];
-    });
+    const rows = pagination
+      ? paginateRows(bondingRows(data, timeframe, launchpad, sort), pagination.page, pagination.pageSize).pageRows
+      : bondingRows(data, timeframe, launchpad, sort);
     if (!rows.length) return `<tr><td colspan="11">No tokens for this launchpad yet.</td></tr>`;
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token)}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl)}</td>` +
           `<td>${r.launchpad_label}</td>` +
           `<td>${F.fmtPrice(r.price)}</td>` +
           `<td>${F.fmtUsd(r.fdv)}</td>` +
@@ -80,6 +112,7 @@
   const renderLaunchpads = (data, timeframe, sort = { key: "change", dir: "desc" }) => {
     const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
     const fdvKey = timeframe === "1h" ? "fdv_change_1h" : timeframe === "6h" ? "fdv_change_6h" : "fdv_change_24h";
+    if (!data.launchpads?.length) return `<tr><td colspan="6">No live data yet.</td></tr>`;
     const rows = sortRows(data.launchpads, sort, (r, k) => {
       if (k === "change") return r[key];
       if (k === "fdv_change") return r[fdvKey];
@@ -111,7 +144,7 @@
     if (!rows.length) return `<tr><td colspan="7">No suspected rugs for this launchpad yet.</td></tr>`;
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token)}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl)}</td>` +
           `<td>${r.launchpad_label}</td>` +
           `<td class="loss">${F.fmtPct(r[key])}</td>` +
           `<td>${F.fmtUsd(r.value_destroyed)}</td>` +
@@ -125,6 +158,8 @@
   window.MNR.render = {
     narratives: renderNarratives,
     bonding: renderBonding,
+    bondingTotal,
+    paginateRows,
     launchpads: renderLaunchpads,
     rugs: renderRugs,
     tokenCell,

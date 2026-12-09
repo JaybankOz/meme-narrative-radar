@@ -3,7 +3,6 @@
 const path = require("node:path");
 
 const rootDir = path.join(__dirname, "..");
-const dataDir = path.join(rootDir, "data");
 
 const config = {
   port: Number(process.env.PORT ?? 3000),
@@ -14,8 +13,6 @@ const config = {
   coingeckoApiTier: (process.env.COINGECKO_API_TIER ?? "demo").toLowerCase() === "pro" ? "pro" : "demo",
   cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS ?? 300),
   rootDir,
-  dataDir,
-  samplePath: path.join(dataDir, "sample.json"),
 };
 
 module.exports = config;

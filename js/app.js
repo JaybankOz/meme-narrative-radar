@@ -1,38 +1,39 @@
 // app.js - state + clicks. This is what makes the buttons work.
-// Time buttons live in .board-controls above each table, not inside a <th>.
 // Token names are real <button class="token-btn"> elements that open Token Detail.
 // Every table header is a <button class="sort-btn"> that sorts that column.
 // The old board-controls 1h/6h/24h buttons above the tables are removed.
 // Timeframe is fixed at 24h now. Bonding 1h/6h/24h sorting still works
 // through the 1h change, 6h change and 24h change headers in the table itself.
+// No hard-coded data lives in this file. All numbers come from
+// /api/snapshot (live CoinGecko data). If live data fails, the page
+// shows an empty state with a clear error, never invented tokens.
 
 (() => {
-  // Same data as data/sample.json, embedded so the page works when
-  // opened directly from VS Code as a file, where fetch() is blocked.
-  const SAMPLE = {
-    narratives: [
-      { name: "Dog", change_1h: 2.1, change_6h: 6.4, change_24h: 12.4, dollar_1h: 720_000, dollar_6h: 2_100_000, dollar_24h: 4_200_000, tokens: 48, top_gainer: "FAKEDOG +86.2%", top_loser: "FAKEPUP -42.1%" },
-      { name: "Cat", change_1h: 1.2, change_6h: 3.8, change_24h: 8.1, dollar_1h: 280_000, dollar_6h: 940_000, dollar_24h: 1_850_000, tokens: 36, top_gainer: "FAKEKIT +54.3%", top_loser: "FAKEMEOW -28.7%" },
-      { name: "AI", change_1h: -1.4, change_6h: -3.1, change_24h: -6.3, dollar_1h: -420_000, dollar_6h: -1_100_000, dollar_24h: -2_100_000, tokens: 29, top_gainer: "FAKEBOT +21.5%", top_loser: "FAKEMIND -61.4%" },
-    ],
-    bonding: [
-      { token: "FAKEDOG", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000012, fdv: 12_400, liquidity: 9_800, change_1h: 80.2, change_6h: 210.5, change_24h: 340.0, volume_24h: 48_000, bonding_progress: 62, age: "35m", narrative: "Dog" },
-      { token: "FAKECAT", launchpad: "raydium-launchlab", launchpad_label: "Launchlab", price: 0.000008, fdv: 8_100, liquidity: 6_200, change_1h: 45.7, change_6h: 120.3, change_24h: 180.4, volume_24h: 21_500, bonding_progress: 41, age: "2h", narrative: "Cat" },
-      { token: "FAKEPUP", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000004, fdv: 4_200, liquidity: 3_100, change_1h: 22.1, change_6h: 68.9, change_24h: 95.2, volume_24h: 9_800, bonding_progress: 18, age: "1h", narrative: "Dog" },
-    ],
-    launchpads: [
-      { id: "pump-fun", label: "Pump.fun", change_1h: 2.4, change_6h: 5.1, change_24h: 9.8, fdv_change_1h: 1_500_000, fdv_change_6h: 3_200_000, fdv_change_24h: 6_400_000, tokens_7d: 1_240, top_gainer: "FAKEDOG +86.2%", top_loser: "FAKEPUP -42.1%" },
-      { id: "raydium-launchlab", label: "Launchlab", change_1h: -1.1, change_6h: -2.6, change_24h: -4.2, fdv_change_1h: -240_000, fdv_change_6h: -560_000, fdv_change_24h: -980_000, tokens_7d: 320, top_gainer: "FAKECAT +45.7%", top_loser: "FAKEFALL -58.3%" },
-      { id: "letsbonk-fun", label: "LetsBonk (letsbonk-fun)", change_1h: 0.8, change_6h: 1.9, change_24h: 3.1, fdv_change_1h: 110_000, fdv_change_6h: 260_000, fdv_change_24h: 420_000, tokens_7d: 180, top_gainer: "FAKEBONK +38.4%", top_loser: "FAKEDIP -31.2%" },
-    ],
-    rugs: [
-      { token: "FAKERUG", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000001, fdv: 800, liquidity: 1_200, down_1h: -42.0, down_6h: -81.5, down_24h: -96.2, value_destroyed: 420_000, liquidity_pulled: 85_000, liquidity_down: -91.4, risk: "Suspected rug, high risk", narrative: "Dog" },
-      { token: "FAKEFADE", launchpad: "letsbonk-fun", launchpad_label: "LetsBonk (letsbonk-fun)", price: 0.000002, fdv: 1_500, liquidity: 2_100, down_1h: -31.2, down_6h: -74.0, down_24h: -93.5, value_destroyed: 180_000, liquidity_pulled: 42_000, liquidity_down: -88.1, risk: "Suspected rug, high risk", narrative: "Cat" },
-    ],
-  };
+  // The three launchpads in scope, with no data yet. Used only as the
+  // empty state, so the Launchpad League still lists its rows.
+  const emptyLaunchpads = () => [
+    { id: "pump-fun", label: "Pump.fun", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none" },
+    { id: "raydium-launchlab", label: "Launchlab", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none" },
+    { id: "letsbonk-fun", label: "LetsBonk (letsbonk-fun)", tokens_total: 0, change_1h: 0, change_6h: 0, change_24h: 0, fdv_change_1h: 0, fdv_change_6h: 0, fdv_change_24h: 0, tokens_7d: 0, top_gainer: "none", top_loser: "none" },
+  ];
+
+  const emptySnapshot = (error) => ({
+    updated: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    source: "error",
+    narratives: [],
+    bonding: [],
+    launchpads: emptyLaunchpads(),
+    rugs: [],
+    biggestLoser: null,
+    ...(error ? { error } : {}),
+  });
 
   const state = {
     launchpad: "all",
+    // Bonding Radar pagination: 10 / 20 / 50 per page, default 20.
+    bondingPage: 1,
+    bondingPageSize: 20,
     timeframes: { "narrative-board": "24h", "bonding-radar": "24h", "launchpad-league": "24h", "rug-board": "24h" },
     sorts: {
       "narrative-board": { key: "change", dir: "desc" },
@@ -42,7 +43,7 @@
     },
   };
 
-  let data = SAMPLE;
+  let data = emptySnapshot();
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -52,7 +53,7 @@
     if (!el) return;
     const when = snapshot.updated ?? snapshot.updatedAt;
     el.textContent = when
-      ? `Last updated: ${new Date(when).toLocaleString()} (${snapshot.source ?? "sample"})`
+      ? `Last updated: ${new Date(when).toLocaleString()} (${snapshot.source ?? "error"})`
       : "Last updated: not yet loaded";
     const status = $("#data-status");
     if (status) status.textContent = snapshot.error ?? "";
@@ -60,9 +61,9 @@
 
   // Daily Recap is always rendered from the live snapshot, even when
   // a board is empty. A missing value shows "none yet", never a
-  // fake name or a fake 0.0% / $0. Biggest loser comes only
-  // from data.biggestLoser, which the backend sets to null when no
-  // launchpad actually lost money with real tokens.
+  // made-up name or a 0.0% / $0 value presented as real. Biggest loser
+  // comes only from data.biggestLoser, which the backend sets to null
+  // when no launchpad actually lost money with real tokens.
   const updateRecap = () => {
     const fmt = window.MNR.format;
     const narratives = data.narratives ?? [];
@@ -94,7 +95,24 @@
 
   const renderAll = () => {
     $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"]);
-    $("#bonding-radar tbody").innerHTML = window.MNR.render.bonding(data, state.timeframes["bonding-radar"], state.launchpad, state.sorts["bonding-radar"]);
+    // Bonding pagination: clamp to the filtered total, so a filter or
+    // sort that shrinks the list never leaves an empty page.
+    const bondingTotal = window.MNR.render.bondingTotal(data, state.launchpad);
+    const bondingPages = Math.max(1, Math.ceil(bondingTotal / state.bondingPageSize));
+    state.bondingPage = Math.min(Math.max(1, state.bondingPage), bondingPages);
+    $("#bonding-radar tbody").innerHTML = window.MNR.render.bonding(data, state.timeframes["bonding-radar"], state.launchpad, state.sorts["bonding-radar"], { page: state.bondingPage, pageSize: state.bondingPageSize });
+    const label = $("#bonding-page-label");
+    if (label) {
+      const start = bondingTotal ? (state.bondingPage - 1) * state.bondingPageSize + 1 : 0;
+      const end = Math.min(bondingTotal, state.bondingPage * state.bondingPageSize);
+      label.textContent = bondingTotal
+        ? `Page ${state.bondingPage} of ${bondingPages} (${start}-${end} of ${bondingTotal})`
+        : "Page 1 of 1";
+    }
+    const prev = $("#bonding-prev");
+    if (prev) prev.disabled = state.bondingPage <= 1;
+    const next = $("#bonding-next");
+    if (next) next.disabled = state.bondingPage >= bondingPages;
     $("#launchpad-league tbody").innerHTML = window.MNR.render.launchpads(data, state.timeframes["launchpad-league"], state.sorts["launchpad-league"]);
     $("#rug-board tbody").innerHTML = window.MNR.render.rugs(data, state.timeframes["rug-board"], state.launchpad, state.sorts["rug-board"]);
     markActiveTimeColumns();
@@ -125,7 +143,7 @@
   };
 
   const openTokenDetail = async (name) => {
-    const t = [...data.bonding, ...data.rugs].find((x) => x.token === name);
+    const t = [...(data.bonding ?? []), ...(data.rugs ?? [])].find((x) => x.token === name);
     const detail = $("#token-detail");
     detail.hidden = false;
     // Live detail for a real address not in the snapshot: ask the API.
@@ -133,10 +151,25 @@
     const row = t ?? live;
     if (!row) {
       $("#detail-token").textContent = `Token: ${name} (not found)`;
+      $("#detail-narrative").textContent = "Narrative: none yet";
+      $("#detail-launchpad").textContent = "Launchpad: none yet";
+      $("#detail-body").innerHTML = `<tr><td colspan="4">No data for this token yet.</td></tr>`;
+      const chart = $("#detail-chart");
+      if (chart) chart.textContent = "Price chart: not available yet.";
       detail.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    $("#detail-token").textContent = `Token: ${row.token}`;
+    const detailToken = $("#detail-token");
+    detailToken.textContent = `Token: ${row.token}`;
+    if (row.imageUrl) {
+      const img = document.createElement("img");
+      img.className = "token-img";
+      img.src = row.imageUrl;
+      img.alt = "";
+      img.loading = "lazy";
+      img.onerror = () => img.remove();
+      detailToken.prepend(img);
+    }
     $("#detail-narrative").textContent = `Narrative: ${row.narrative ?? "none yet"}`;
     $("#detail-launchpad").textContent = `Launchpad: ${row.launchpad_label ?? row.launchpad ?? "none yet"}`;
     $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
@@ -160,6 +193,7 @@
     const sortBtn = e.target.closest("button.sort-btn");
     if (sortBtn) {
       const { board, sort: key } = sortBtn.dataset;
+      if (board === "bonding-radar") state.bondingPage = 1;
       const current = state.sorts[board];
       if (current?.key === key) {
         current.dir = current.dir === "asc" ? "desc" : "asc";
@@ -173,9 +207,23 @@
       return;
     }
 
+    const prevBtn = e.target.closest("#bonding-prev");
+    if (prevBtn && !prevBtn.disabled) {
+      state.bondingPage = Math.max(1, state.bondingPage - 1);
+      renderAll();
+      return;
+    }
+    const nextBtn = e.target.closest("#bonding-next");
+    if (nextBtn && !nextBtn.disabled) {
+      state.bondingPage += 1;
+      renderAll();
+      return;
+    }
+
     const lpBtn = e.target.closest("button[data-launchpad]");
     if (lpBtn) {
       state.launchpad = lpBtn.dataset.launchpad;
+      state.bondingPage = 1;
       setPressed("button[data-launchpad]", lpBtn);
       renderAll();
       return;
@@ -196,9 +244,20 @@
     }
   });
 
-  // Stage 8: show loading first, then live data from /api/snapshot.
-  // If live data fails, fall back to data/sample.json, then to the
-  // embedded SAMPLE, and say so in #data-status. Never a blank page.
+  // Page-size change resets to page 1, so the user never lands
+  // on a page that no longer exists at the new size.
+  document.addEventListener("change", (e) => {
+    if (e.target?.id === "bonding-page-size") {
+      const size = Number(e.target.value);
+      if ([10, 20, 50].includes(size)) state.bondingPageSize = size;
+      state.bondingPage = 1;
+      renderAll();
+    }
+  });
+
+  // Show loading first, then live data from /api/snapshot only.
+  // If live data fails, show the empty state with a clear error.
+  // No fallback data, no invented tokens.
   const showLoading = () => {
     const loading = (sel, colspan) => {
       const tbody = document.querySelector(sel);
@@ -211,16 +270,18 @@
   };
 
   if (window.location.protocol === "file:") {
+    data = emptySnapshot("Live data unavailable, open the site from a server, not as a file.");
     renderAll();
-    updateLastUpdated({ updated: null });
+    updateLastUpdated(data);
   } else {
     showLoading();
     fetch("/api/snapshot")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`snapshot failed with status ${r.status}`))))
       .then((json) => { data = json; renderAll(); updateLastUpdated(json); })
-      .catch(() => fetch("data/sample.json")
-        .then((r) => r.json())
-        .then((json) => { data = json; renderAll(); updateLastUpdated({ ...json, updated: new Date().toISOString(), source: "sample", error: "Live data unavailable, showing sample data." }); })
-        .catch(() => { renderAll(); updateLastUpdated({ updated: null, error: "Live data unavailable, showing sample data." }); }));
+      .catch((err) => {
+        data = emptySnapshot(`Live data unavailable (${err.message}), no data to show.`);
+        renderAll();
+        updateLastUpdated(data);
+      });
   }
 })();

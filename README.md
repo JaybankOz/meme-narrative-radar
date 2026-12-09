@@ -26,8 +26,8 @@ CoinGecko API data is core to this app. All market data shown comes from CoinGec
 Endpoints actually used (backend/coingecko.js is the only file that calls CoinGecko):
 
 - `GET /onchain/networks/solana/trending_pools?include=base_token,quote_token,dex` — trending pools, the main snapshot source.
-- `GET /onchain/networks/solana/dexes/{pump-fun,raydium-launchlab,letsbonk-fun}/pools?include=base_token,dex` — pools per launchpad, one page each.
-- `GET /onchain/networks/solana/new_pools?include=base_token,dex` — newest pools for the 7-day cohort. Needs a key, skipped without one.
+- `GET /onchain/networks/solana/dexes/{pump-fun,raydium-launchlab,letsbonk-fun}/pools?include=base_token,dex` — pools per launchpad, pages 1 to 3 each.
+- `GET /onchain/networks/solana/new_pools?include=base_token,dex` — newest pools for the 7-day cohort, pages 1 to 2. Needs a key, skipped without one.
 - `GET /onchain/networks/solana/tokens/{address}?include=top_pools` — token info for Token Detail. No holder data is returned by this endpoint, and no holder call is built.
 - `GET /onchain/networks/solana/pools/{pool}/ohlcv/day?aggregate=1&limit=30` — daily candles for Token Detail.
 
@@ -35,7 +35,9 @@ Base URL is https://api.coingecko.com/api/v3/onchain with header x-cg-demo-api-k
 
 How the numbers are made: narrative change is FDV-weighted, dollar move is current FDV minus FDV derived from the price change (fdv / (1 + change / 100)). Bonding score is change1h + 0.5 * change6h + 0.2 * volume growth (capped at 100) + 0.1 * bonding progress, where bonding progress is an estimate, min(99, fdv / 100000 * 100), and a pool counts as bonding while fdv is under $100,000. Rug value destroyed is max(peak FDV, FDV 24h ago) minus current FDV, liquidity pulled is peak liquidity minus current liquidity, peaks come from our own snapshot store (timestamp, fdv_usd, reserve_in_usd, kept 24h), because CoinGecko returns current values only.
 
-In Stage 8, the backend serves a live snapshot from `/api/snapshot`, cached for 5 minutes, with a sample fallback when live data fails. Without a CoinGecko key, the onchain endpoints return 401 from this environment, so the app shows the sample snapshot with the note "Live data unavailable, showing sample data."
+In Stage 8, the backend serves a live snapshot from `/api/snapshot`, cached for 5 minutes. There is no hard-coded fallback data anywhere in the app. When live data fails, `/api/snapshot` returns an empty snapshot (source "error", empty narratives, bonding and rugs, the three launchpads listed with 0 tokens) with a clear error note, and the page shows empty states, never invented tokens. Without a CoinGecko key, the onchain endpoints return 401 from this environment, so the app shows that empty error state.
+
+**CoinGecko key expiry:** the Pro key in use was given by CoinGecko for this build and, as told by Jay, is active for about one month from 9 Dec 2026. After it expires, the app will show a live-data-unavailable error and empty boards until a new key is added as `COINGECKO_API_KEY` (with `COINGECKO_API_TIER=pro` for a Pro key) in Vercel, followed by a redeploy.
 
 ## How to run
 
@@ -50,7 +52,7 @@ Copy `.env.example` to `.env` and add your CoinGecko API key when you reach Stag
 ## API
 
 - `GET /api/health` returns `{ ok: true, stage: 8, coingecko: true/false }`
-- `GET /api/snapshot` returns the live snapshot, cached for 5 minutes, or the sample snapshot with an error note when live data fails
+- `GET /api/snapshot` returns the live snapshot, cached for 5 minutes, or an empty error snapshot with an error note when live data fails
 - `GET /api/token/:address` returns one token from the snapshot, or a live CoinGecko lookup for a real Solana address, or 404
 
 The same routes are available as Vercel serverless functions under `api/`.

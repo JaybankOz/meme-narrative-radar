@@ -1,11 +1,12 @@
-// snapshot.js - Stage 8. Builds one snapshot from live CoinGecko data
-// or, when live data fails or there is no key, from the sample file.
+// snapshot.js - Stage 8. Builds one snapshot from live CoinGecko data.
+// No hard-coded data, no fallback data. If live data fails, the
+// snapshot is empty boards with a clear error, never invented tokens.
 // The ONLY place live pools are turned into boards. Used by
 // backend/routes.js (Node server) and by api/*.js (Vercel serverless),
 // so both paths return the same shape.
 //
 // Snapshot shape (matches js/render.js):
-//   { updated, updatedAt, source: "live" | "sample", cached, error?,
+//   { updated, updatedAt, source: "live" | "error", cached, error?,
 //     sources: [{label, count, status}], poolCount,
 //     narratives, bonding, launchpads, rugs, biggestLoser }
 // sources records, per CoinGecko call, how many pools it returned and
@@ -13,30 +14,42 @@
 // 0 is reported in sources / error, never silently shown as a real 0.
 // Peaks are recorded in the cache on every live build, so the Rug
 // Board's peak FDV / peak liquidity grow from our own history.
-const fs = require("node:fs");
 const config = require("./config");
 const client = require("./coingecko");
 const { buildNarrativeBoard, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
+const { LAUNCHPADS } = require("./tagging");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const loadSample = () => {
-  const raw = fs.readFileSync(config.samplePath, "utf8");
-  const sample = JSON.parse(raw);
-  // Biggest loser only when a launchpad actually lost money and had
-  // tokens; otherwise null, never a sample value leaking into live.
-  const losers = (sample.launchpads ?? []).filter((r) => (r.tokens_7d ?? 0) > 0 && (r.fdv_change_24h ?? 0) < 0);
-  const biggestLoser = losers.sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0] ?? null;
-  return {
-    ...sample,
-    updated: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    source: "sample",
-    biggestLoser,
-    sources: [{ label: "sample", count: 0, status: "sample" }],
-    poolCount: 0,
-  };
-};
+// Empty snapshot: the three launchpads in scope, listed with no data,
+// all other boards empty, biggest loser null. No numbers are invented.
+const buildEmptySnapshot = (error, sources = []) => ({
+  updated: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  source: "error",
+  cached: false,
+  sources,
+  poolCount: 0,
+  narratives: [],
+  bonding: [],
+  launchpads: Object.values(LAUNCHPADS).map(({ id, label }) => ({
+    id,
+    label,
+    tokens_total: 0,
+    change_1h: 0,
+    change_6h: 0,
+    change_24h: 0,
+    fdv_change_1h: 0,
+    fdv_change_6h: 0,
+    fdv_change_24h: 0,
+    tokens_7d: 0,
+    top_gainer: "none",
+    top_loser: "none",
+  })),
+  rugs: [],
+  biggestLoser: null,
+  ...(error ? { error } : {}),
+});
 
 const dedupePools = (pools) => {
   const seen = new Map();
@@ -128,9 +141,9 @@ const buildLiveSnapshot = async (cache) => {
 };
 
 // Main entry: fresh cached snapshot if there is one, else build live,
-// else the last good snapshot, else the sample snapshot. Never throws.
-// The fallback is cached too, so a failed live refresh does not make
-// every request re-hit CoinGecko. Concurrent callers share one build.
+// else the last good snapshot, else an empty error snapshot. Never throws.
+// The empty fallback is cached too, so a failed live refresh does not
+// make every request re-hit CoinGecko. Concurrent callers share one build.
 let building = null;
 
 const getSnapshot = async (cache) => {
@@ -144,14 +157,14 @@ const getSnapshot = async (cache) => {
       return live;
     } catch (err) {
       const stale = cache.getStaleSnapshot?.() ?? null;
-      if (stale) {
+      // Only reuse a stale snapshot if it was live data, never an error.
+      if (stale && stale.source === "live") {
         cache.setSnapshot(stale);
         return { ...stale, cached: true, error: `Live refresh failed, showing last good data: ${err.message}` };
       }
-      const sample = loadSample();
-      sample.error = `Live data unavailable (${err.message}), showing sample data.`;
-      cache.setSnapshot(sample);
-      return sample;
+      const empty = buildEmptySnapshot(`Live data unavailable (${err.message}), no data to show.`);
+      cache.setSnapshot(empty);
+      return empty;
     } finally {
       building = null;
     }
@@ -178,6 +191,7 @@ const getLiveTokenDetail = async (address) => {
     tokenSymbol: token.symbol,
     tokenAddress: token.address,
     poolAddress: topPool?.poolAddress ?? "",
+    imageUrl: token.imageUrl ?? topPool?.imageUrl ?? "",
     price: token.priceUsd,
     fdv: token.fdvUsd,
     liquidity: topPool?.reserveUsd ?? 0,
@@ -190,4 +204,4 @@ const getLiveTokenDetail = async (address) => {
   };
 };
 
-module.exports = { loadSample, buildLiveSnapshot, getSnapshot, findTokenInSnapshot, getLiveTokenDetail };
+module.exports = { buildEmptySnapshot, buildLiveSnapshot, getSnapshot, findTokenInSnapshot, getLiveTokenDetail };
