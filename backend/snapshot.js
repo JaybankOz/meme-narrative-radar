@@ -8,7 +8,10 @@
 // Snapshot shape (matches js/render.js):
 //   { updated, updatedAt, source: "live" | "error", cached, error?,
 //     sources: [{label, count, status}], poolCount,
-//     narratives, bonding, launchpads, rugs, biggestLoser }
+//     narratives, narrativesByLaunchpad, bonding, launchpads, rugs, biggestLoser }
+// narratives is the overall ("all") board; narrativesByLaunchpad holds
+// the same board recomputed per launchpad, so the frontend filter can
+// show a different Narrative Board per launchpad.
 // sources records, per CoinGecko call, how many pools it returned and
 // whether it failed (e.g. 401 without a key). A dex source returning
 // 0 is reported in sources / error, never silently shown as a real 0.
@@ -16,7 +19,7 @@
 // Board's peak FDV / peak liquidity grow from our own history.
 const config = require("./config");
 const client = require("./coingecko");
-const { buildNarrativeBoard, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
+const { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
 const { LAUNCHPADS } = require("./tagging");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -31,6 +34,7 @@ const buildEmptySnapshot = (error, sources = []) => ({
   sources,
   poolCount: 0,
   narratives: [],
+  narrativesByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
   bonding: [],
   launchpads: Object.values(LAUNCHPADS).map(({ id, label }) => ({
     id,
@@ -133,6 +137,7 @@ const buildLiveSnapshot = async (cache) => {
     poolCount: pools.length,
     ...(sourceNote ? { error: sourceNote } : {}),
     narratives: buildNarrativeBoard(pools),
+    narrativesByLaunchpad: buildNarrativesByLaunchpad(pools),
     bonding: buildBondingRadar(pools, now),
     launchpads,
     rugs: buildRugBoard(pools, getPeak, now),

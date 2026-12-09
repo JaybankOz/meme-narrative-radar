@@ -22,6 +22,7 @@
     updatedAt: new Date().toISOString(),
     source: "error",
     narratives: [],
+    narrativesByLaunchpad: { all: [], "pump-fun": [], "raydium-launchlab": [], "letsbonk-fun": [] },
     bonding: [],
     launchpads: emptyLaunchpads(),
     rugs: [],
@@ -94,7 +95,7 @@
   };
 
   const renderAll = () => {
-    $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"]);
+    $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"], state.launchpad);
     // Bonding pagination: clamp to the filtered total, so a filter or
     // sort that shrinks the list never leaves an empty page.
     const bondingTotal = window.MNR.render.bondingTotal(data, state.launchpad);

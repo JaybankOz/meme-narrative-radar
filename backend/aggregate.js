@@ -88,6 +88,19 @@ const buildNarrativeBoard = (pools) => {
   }).sort((a, b) => b.change_24h - a.change_24h);
 };
 
+// Narrative Board per launchpad, recomputed from that launchpad's
+// pools only: volume-weighted change, dollar move in FDV, token count,
+// top gainer and top loser all come from the subset, never the whole.
+// A narrative with 0 tokens for a launchpad is omitted from that list.
+// "all" is the overall board, kept for backwards compatibility.
+const buildNarrativesByLaunchpad = (pools) => {
+  const map = { all: buildNarrativeBoard(pools) };
+  for (const { id } of Object.values(LAUNCHPADS)) {
+    map[id] = buildNarrativeBoard(pools.filter((p) => tagLaunchpad(p.dexId, p).id === id));
+  }
+  return map;
+};
+
 const buildBondingRadar = (pools, now = Date.now()) => {
   const bonding = pools
     .filter((p) => p.fdvUsd > 0 && p.fdvUsd < BONDING_FDV_CAP)
@@ -195,4 +208,4 @@ const buildRugBoard = (pools, getPeak, now = Date.now()) => {
   return rugs.sort((a, b) => b.value_destroyed - a.value_destroyed);
 };
 
-module.exports = { buildNarrativeBoard, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth };
+module.exports = { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth };

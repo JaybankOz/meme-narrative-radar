@@ -63,11 +63,16 @@
     });
   };
 
-  const renderNarratives = (data, timeframe, sort = { key: "change", dir: "desc" }) => {
+  const renderNarratives = (data, timeframe, sort = { key: "change", dir: "desc" }, launchpad = "all") => {
     const key = timeframe === "1h" ? "change_1h" : timeframe === "6h" ? "change_6h" : "change_24h";
     const dollarKey = timeframe === "1h" ? "dollar_1h" : timeframe === "6h" ? "dollar_6h" : "dollar_24h";
-    if (!data.narratives?.length) return `<tr><td colspan="6">No live data yet.</td></tr>`;
-    const rows = sortRows(data.narratives, sort, (r, k) => {
+    // Per-launchpad board when the backend supplied one; "all" (or a
+    // snapshot without the map) falls back to the overall board.
+    const list = launchpad !== "all" && data.narrativesByLaunchpad?.[launchpad]
+      ? data.narrativesByLaunchpad[launchpad]
+      : data.narratives;
+    if (!list?.length) return `<tr><td colspan="6">No tokens for this launchpad yet.</td></tr>`;
+    const rows = sortRows(list, sort, (r, k) => {
       if (k === "change") return r[key];
       if (k === "dollar") return r[dollarKey];
       if (k === "name") return r.name;

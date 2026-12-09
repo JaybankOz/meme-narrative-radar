@@ -1,6 +1,6 @@
 // backend/test-aggregate.js - Stage 7 test. Run: node backend/test-aggregate.js
 // Hand-built pools with answers checked by hand (see comments).
-const { buildNarrativeBoard, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
+const { buildNarrativeBoard, buildNarrativesByLaunchpad, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
 
 const now = Date.now();
 const h = 3_600_000;
@@ -49,6 +49,31 @@ check("Dog narrative dollar24h ~-89000", approx(dog.dollar_24h, -89_000, 5));
 check("Dog narrative tokens 3 (DOGE, RUGDOG, DOWNDOG)", dog.tokens === 3);
 check("Dog top gainer DOGE", dog.top_gainer.startsWith("DOGE"));
 check("Dog top loser RUGDOG -96%", dog.top_loser.startsWith("RUGDOG"));
+
+
+// Narrative Board per launchpad: each list is recomputed from that
+// launchpad's pools only, never the whole set.
+const byLp = buildNarrativesByLaunchpad(pools);
+check("narrativesByLaunchpad.all matches overall board", byLp.all.length === narratives.length && byLp.all.find((n) => n.name === "Dog").tokens === 3);
+// Pump.fun pools are all Dog (DOGE, RUGDOG, DOWNDOG): one Dog row, -57.4% / -$89,000, 3 tokens.
+check("Pump.fun narratives has only Dog", byLp["pump-fun"].length === 1 && byLp["pump-fun"][0].name === "Dog");
+check("Pump.fun Dog change24h ~-57.4%", approx(byLp["pump-fun"][0].change_24h, -57.4, 0.5));
+check("Pump.fun Dog dollar24h ~-89000", approx(byLp["pump-fun"][0].dollar_24h, -89_000, 5));
+check("Pump.fun Dog tokens 3", byLp["pump-fun"][0].tokens === 3);
+// Launchlab has only POPCAT (Cat): 1 row, +50%, 1 token, top gainer POPCAT.
+check("Launchlab narratives has only Cat", byLp["raydium-launchlab"].length === 1 && byLp["raydium-launchlab"][0].name === "Cat");
+check("Launchlab Cat change24h 50", approx(byLp["raydium-launchlab"][0].change_24h, 50, 0.5));
+check("Launchlab Cat tokens 1", byLp["raydium-launchlab"][0].tokens === 1);
+check("Launchlab Cat top gainer POPCAT", byLp["raydium-launchlab"][0].top_gainer.startsWith("POPCAT"));
+// LetsBonk has only PIZZA (Food): 1 row, +10%, 1 token.
+check("LetsBonk narratives has only Food", byLp["letsbonk-fun"].length === 1 && byLp["letsbonk-fun"][0].name === "Food");
+check("LetsBonk Food change24h 10", approx(byLp["letsbonk-fun"][0].change_24h, 10, 0.5));
+// Pump.fun list differs from Launchlab list: different narrative, change and tokens.
+check("Pump.fun list differs from Launchlab list", byLp["pump-fun"][0].name !== byLp["raydium-launchlab"][0].name && byLp["pump-fun"][0].tokens !== byLp["raydium-launchlab"][0].tokens);
+// A launchpad with no pools in the subset gets an empty list, not a zero row.
+const pumpOnly = buildNarrativesByLaunchpad(pools.filter((x) => x.dexId === "pump-fun"));
+check("Launchlab list is empty when no Launchlab pools", pumpOnly["raydium-launchlab"].length === 0);
+check("Empty pools give empty per-launchpad lists", Object.values(buildNarrativesByLaunchpad([])).every((list) => list.length === 0));
 
 const bonding = buildBondingRadar(pools, now);
 check("Bonding first is DOGE (score 206)", bonding[0].token === "DOGE" && approx(bonding[0].score, 206, 0.5));
