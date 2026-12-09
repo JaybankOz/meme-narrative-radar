@@ -6,7 +6,11 @@
 //
 // Snapshot shape (matches js/render.js):
 //   { updated, updatedAt, source: "live" | "sample", cached, error?,
+//     sources: [{label, count, status}], poolCount,
 //     narratives, bonding, launchpads, rugs, biggestLoser }
+// sources records, per CoinGecko call, how many pools it returned and
+// whether it failed (e.g. 401 without a key). A dex source returning
+// 0 is reported in sources / error, never silently shown as a real 0.
 // Peaks are recorded in the cache on every live build, so the Rug
 // Board's peak FDV / peak liquidity grow from our own history.
 const fs = require("node:fs");
@@ -19,14 +23,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const loadSample = () => {
   const raw = fs.readFileSync(config.samplePath, "utf8");
   const sample = JSON.parse(raw);
-  const biggestLoser = [...(sample.launchpads ?? [])]
-    .sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0] ?? null;
+  // Biggest loser only when a launchpad actually lost money and had
+  // tokens; otherwise null, never a sample value leaking into live.
+  const losers = (sample.launchpads ?? []).filter((r) => (r.tokens_7d ?? 0) > 0 && (r.fdv_change_24h ?? 0) < 0);
+  const biggestLoser = losers.sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0] ?? null;
   return {
     ...sample,
     updated: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     source: "sample",
     biggestLoser,
+    sources: [{ label: "sample", count: 0, status: "sample" }],
+    poolCount: 0,
   };
 };
 
@@ -39,46 +47,78 @@ const dedupePools = (pools) => {
   return [...seen.values()];
 };
 
-// Fetch live pools, tolerating a failed endpoint. Returns [] on total
-// failure; the caller decides the fallback. Calls are sequential with
-// a short pause, so unauthenticated requests do not burst the rate limit.
+// Fetch live pools, tolerating a failed endpoint. Returns
+// { pools, sources } where sources is one entry per CoinGecko call:
+// { label, count, status } with status "ok" or "failed: <message>".
+// Calls are sequential with a short pause, so unauthenticated requests
+// do not burst the rate limit. Without a key every onchain endpoint
+// now returns 401, so the sources list is how Vercel logs show that.
+// Solana only: every call is /networks/solana/... in backend/coingecko.js.
 const fetchLivePools = async () => {
   const pools = [];
+  const sources = [];
   const tryFetch = async (label, fn) => {
     try {
       const rows = await fn();
       console.log(`snapshot ${label}: ${rows.length} pools`);
+      sources.push({ label, count: rows.length, status: "ok" });
       pools.push(...rows);
     } catch (err) {
-      console.log(`snapshot ${label}: failed (${err.message.slice(0, 120)})`);
+      const status = `failed: ${err.message.slice(0, 120)}`;
+      console.log(`snapshot ${label}: ${status}`);
+      sources.push({ label, count: 0, status });
     }
-    await sleep(500);
+    await sleep(config.coingeckoApiKey ? 250 : 200);
   };
-  await tryFetch("trending page 1", () => client.getTrendingPools(1));
-  await tryFetch("trending page 2", () => client.getTrendingPools(2));
+  for (let page = 1; page <= 3; page += 1) {
+    await tryFetch(`trending page ${page}`, () => client.getTrendingPools(page));
+  }
+  // Early abort: if trending returned nothing and every trending call
+  // failed (401 without a key, then 429 from the burst), the dex calls
+  // will fail the same way. Skip them instead of burning the rate
+  // limit and blowing the Vercel 10s serverless timeout.
+  if (pools.length === 0 && sources.every((s) => s.status !== "ok")) {
+    console.log("snapshot: trending all failed, skipping dex/new pools");
+    return { pools: [], sources };
+  }
   for (const dexId of ["pump-fun", "raydium-launchlab", "letsbonk-fun"]) {
-    await tryFetch(`dex ${dexId}`, () => client.getDexPools(dexId, 1));
+    for (let page = 1; page <= 3; page += 1) {
+      await tryFetch(`dex ${dexId} page ${page}`, () => client.getDexPools(dexId, page));
+    }
   }
   if (config.coingeckoApiKey) {
-    await tryFetch("new pools", () => client.getNewPools(1));
+    for (let page = 1; page <= 2; page += 1) {
+      await tryFetch(`new pools page ${page}`, () => client.getNewPools(page));
+    }
   }
-  return dedupePools(pools.filter((p) => p.fdvUsd > 0));
+  return { pools: dedupePools(pools.filter((p) => p.fdvUsd > 0)), sources };
 };
 
 const buildLiveSnapshot = async (cache) => {
-  const pools = await fetchLivePools();
-  if (pools.length < 3) throw new Error(`only ${pools.length} live pools fetched, need at least 3`);
+  const { pools, sources } = await fetchLivePools();
+  const failed = sources.filter((s) => s.status !== "ok").map((s) => s.label);
+  const zeroDex = sources.filter((s) => s.label.startsWith("dex ") && s.status === "ok" && s.count === 0).map((s) => s.label);
+  if (pools.length < 10) {
+    throw new Error(`only ${pools.length} live pools fetched, need at least 10. Failed sources: ${failed.join(", ") || "none"}. Zero-pool dex sources: ${zeroDex.join(", ") || "none"}.`);
+  }
   const now = Date.now();
   for (const pool of pools) {
     cache.recordPeak(pool.poolAddress || pool.tokenAddress, { fdv_usd: pool.fdvUsd, reserve_in_usd: pool.reserveUsd });
   }
   const getPeak = (id) => cache.getPeak(id);
   const { rows: launchpads, biggestLoser } = buildLaunchpadLeague(pools, now);
+  const sourceNote = [
+    ...(failed.length ? [`failed sources: ${failed.join(", ")}`] : []),
+    ...(zeroDex.length ? [`zero-pool dex sources: ${zeroDex.join(", ")}`] : []),
+  ].join("; ");
   return {
     updated: new Date(now).toISOString(),
     updatedAt: new Date(now).toISOString(),
     source: "live",
     cached: false,
+    sources,
+    poolCount: pools.length,
+    ...(sourceNote ? { error: sourceNote } : {}),
     narratives: buildNarrativeBoard(pools),
     bonding: buildBondingRadar(pools, now),
     launchpads,

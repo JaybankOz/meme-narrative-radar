@@ -7,25 +7,38 @@
 // Launchpad rule: dex id only, from CoinGecko. LetsBonk is its own
 // row and is NEVER merged into Launchlab. Anything else is "Other"
 // and is out of scope for the Launchpad League.
+// Expanded 09 Dec: more animal breeds, meme names and category words, so
+// fewer real meme tokens fall into Other. Short keywords (<=3 letters)
+// are matched on word boundaries only, so "ai" never matches "said"
+// and "act" never matches "action". "Other" is still allowed: a token
+// with no narrative keyword is Other, never a guess.
 const NARRATIVE_RULES = [
-  { name: "Dog", keywords: ["dog", "doge", "shib", "inu", "pup", "puppy", "woof", "akita", "husky", "corgi", "bonk", "wif"] },
-  { name: "Cat", keywords: ["cat", "kitty", "kitten", "meow", "purr", "neko", "popcat", "mew"] },
-  { name: "Frog", keywords: ["frog", "pepe", "toad", "ribbit", "kek"] },
-  { name: "AI", keywords: ["ai", "gpt", "bot", "robot", "neural", "agent", "llm", "machine", "chat"] },
-  { name: "Political", keywords: ["trump", "biden", "maga", "president", "election", "vote", "senate", "congress", "politic", "kamala", "elon"] },
-  { name: "Celebrity", keywords: ["celebrity", "star", "famous", "influencer", "taylor", "kanye", "bieber", "ronaldo", "messi"] },
-  { name: "Sports", keywords: ["sport", "football", "soccer", "basket", "baseball", "tennis", "golf", "champion", "league", "nfl", "nba"] },
-  { name: "Food", keywords: ["food", "pizza", "burger", "taco", "sushi", "ramen", "coffee", "beer", "cake", "banana", "cheese"] },
+  { name: "Dog", keywords: ["dog", "doge", "doggo", "shib", "inu", "pup", "puppy", "woof", "akita", "husky", "corgi", "bonk", "wif", "poppy", "chihuahua", "poodle", "pug", "beagle", "bulldog", "labrador", "retriever", "shepherd", "rottweiler", "doberman", "dachshund", "terrier", "spaniel", "mastiff", "wolf"] },
+  { name: "Cat", keywords: ["cat", "kitty", "kitten", "meow", "purr", "neko", "popcat", "mew", "garfield", "tabby", "siamese", "persian", "whisker", "miao", "nyan", "tomcat", "felix"] },
+  { name: "Frog", keywords: ["frog", "pepe", "toad", "ribbit", "kek", "brett", "hoppy"] },
+  { name: "AI", keywords: ["ai", "gpt", "bot", "robot", "neural", "agent", "llm", "machine", "chat", "act", "compute", "singularity", "virtual", "cyber", "aixbt", "goat"] },
+  { name: "Political", keywords: ["trump", "biden", "maga", "president", "election", "vote", "senate", "congress", "politic", "kamala", "elon", "obama", "putin", "democrat", "republican", "senator", "governor", "parliament", "minister"] },
+  { name: "Celebrity", keywords: ["celebrity", "star", "famous", "influencer", "taylor", "kanye", "bieber", "ronaldo", "messi", "kardashian", "swift", "drake", "eminem", "beyonce", "rihanna", "cristiano", "neymar", "lebron"] },
+  { name: "Sports", keywords: ["sport", "football", "soccer", "basket", "baseball", "tennis", "golf", "champion", "league", "nfl", "nba", "goal", "match", "tournament", "olympic", "marathon", "boxing", "ufc", "fifa"] },
+  { name: "Food", keywords: ["food", "pizza", "burger", "taco", "sushi", "ramen", "coffee", "beer", "cake", "banana", "cheese", "donut", "pancake", "waffle", "noodle", "pasta", "steak", "chicken", "honey", "candy", "chocolate", "popcorn", "bacon"] },
 ];
 
 const CATEGORY_MAP = {
   "dog-themed": "Dog",
+  "dog": "Dog",
   "cat-themed": "Cat",
+  "cat": "Cat",
   "frog-themed": "Frog",
+  "frog": "Frog",
   "artificial-intelligence": "AI",
+  "ai": "AI",
   "political": "Political",
+  "politics": "Political",
+  "celebrity": "Celebrity",
   "sports": "Sports",
+  "sport": "Sports",
   "food": "Food",
+  "food-and-drink": "Food",
 };
 
 const LAUNCHPADS = {

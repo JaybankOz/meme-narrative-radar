@@ -27,7 +27,7 @@ const handleApi = async (req, res, cache) => {
     sendJson(res, 200, {
       ok: true,
       stage: 8,
-      coingecko: Boolean(process.env.COINGECKO_API_KEY),
+      coingecko: Boolean((process.env.COINGECKO_API_KEY ?? "").trim()),
       updatedAt: new Date().toISOString(),
     });
     return true;

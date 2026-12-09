@@ -53,32 +53,42 @@
     const when = snapshot.updated ?? snapshot.updatedAt;
     el.textContent = when
       ? `Last updated: ${new Date(when).toLocaleString()} (${snapshot.source ?? "sample"})`
-      : "Last updated: placeholder, not yet live";
+      : "Last updated: not yet loaded";
     const status = $("#data-status");
     if (status) status.textContent = snapshot.error ?? "";
   };
 
+  // Daily Recap is always rendered from the live snapshot, even when
+  // a board is empty. A missing value shows "none yet", never a
+  // fake name or a fake 0.0% / $0. Biggest loser comes only
+  // from data.biggestLoser, which the backend sets to null when no
+  // launchpad actually lost money with real tokens.
   const updateRecap = () => {
-    const narrative = data.narratives?.[0];
-    const launchpad = [...(data.launchpads ?? [])].sort((a, b) => b.change_24h - a.change_24h)[0];
-    const loser = data.biggestLoser ?? [...(data.launchpads ?? [])].sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0];
-    const fastest = data.bonding?.[0];
-    const rug = data.rugs?.[0];
-    const setRecap = (items) => {
-      const list = $("#recap-list");
-      if (!list) return;
-      [...list.querySelectorAll("li")].forEach((li, i) => { if (items[i]) li.textContent = items[i]; });
-    };
-    if (narrative && launchpad && loser && fastest && rug) {
-      setRecap([
-        `Winning narrative today: ${narrative.name}, ${window.MNR.format.fmtPct(narrative.change_24h)}`,
-        `Winning launchpad today: ${launchpad.label}, ${window.MNR.format.fmtPct(launchpad.change_24h)}, ${window.MNR.format.fmtSignedUsd(launchpad.fdv_change_24h)}`,
-        `Biggest loser launchpad today: ${loser.label}, ${window.MNR.format.fmtSignedUsd(loser.fdv_change_24h)}`,
-        `Fastest bonding token today: ${fastest.token}, ${window.MNR.format.fmtPct(fastest.change_1h)} in 1 hour`,
-        `Biggest suspected rug today: ${rug.token}, ${window.MNR.format.fmtUsd(rug.value_destroyed)} value destroyed`,
-      ]);
-      const line = $("#biggest-loser-line");
-      if (line) line.textContent = `Biggest loser launchpad in dollars today: ${loser.label}, ${window.MNR.format.fmtSignedUsd(loser.fdv_change_24h)}. Top losing token from that launchpad: ${loser.top_loser}.`;
+    const fmt = window.MNR.format;
+    const narratives = data.narratives ?? [];
+    const launchpads = data.launchpads ?? [];
+    const withTokens = launchpads.filter((r) => (r.tokens_total ?? r.tokens_7d ?? 0) > 0);
+    const narrative = narratives[0] ?? null;
+    const launchpad = [...withTokens].sort((a, b) => b.change_24h - a.change_24h)[0] ?? null;
+    const loser = data.biggestLoser ?? null;
+    const fastest = [...(data.bonding ?? [])].sort((a, b) => b.change_1h - a.change_1h)[0] ?? null;
+    const rug = data.rugs?.[0] ?? null;
+    const items = [
+      narrative ? `Winning narrative today: ${narrative.name}, ${fmt.fmtPct(narrative.change_24h)}` : "Winning narrative today: none yet",
+      launchpad ? `Winning launchpad today: ${launchpad.label}, ${fmt.fmtPct(launchpad.change_24h)}, ${fmt.fmtSignedUsd(launchpad.fdv_change_24h)}` : "Winning launchpad today: none yet",
+      loser ? `Biggest loser launchpad today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}` : "Biggest loser launchpad today: none yet",
+      fastest ? `Fastest bonding token today: ${fastest.token}, ${fmt.fmtPct(fastest.change_1h)} in 1 hour` : "Fastest bonding token today: none yet",
+      rug ? `Biggest suspected rug today: ${rug.token}, ${fmt.fmtUsd(rug.value_destroyed)} value destroyed` : "Biggest suspected rug today: none yet",
+    ];
+    const list = $("#recap-list");
+    if (list) [...list.querySelectorAll("li")].forEach((li, i) => { if (items[i]) li.textContent = items[i]; });
+    const line = $("#biggest-loser-line");
+    if (line) {
+      line.textContent = loser && loser.top_loser && loser.top_loser !== "none"
+        ? `Biggest loser launchpad in dollars today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}. Top losing token from that launchpad: ${loser.top_loser}.`
+        : loser
+          ? `Biggest loser launchpad in dollars today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}.`
+          : "Biggest loser launchpad in dollars today: none yet.";
     }
   };
 
@@ -127,15 +137,15 @@
       return;
     }
     $("#detail-token").textContent = `Token: ${row.token}`;
-    $("#detail-narrative").textContent = `Narrative: ${row.narrative ?? "placeholder"}`;
-    $("#detail-launchpad").textContent = `Launchpad: ${row.launchpad_label ?? row.launchpad ?? "placeholder"}`;
+    $("#detail-narrative").textContent = `Narrative: ${row.narrative ?? "none yet"}`;
+    $("#detail-launchpad").textContent = `Launchpad: ${row.launchpad_label ?? row.launchpad ?? "none yet"}`;
     $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
       `${window.MNR.format.fmtUsd(row.fdv)}</td><td>${window.MNR.format.fmtUsd(row.liquidity)}</td>` +
-      `<td>${(row.securityFlags ?? ["Placeholder, no flags yet"]).join("; ")}</td></tr>`;
+      `<td>${(row.securityFlags ?? ["No security data available yet"]).join("; ")}</td></tr>`;
     const chart = $("#detail-chart");
     if (chart) chart.textContent = row.ohlcv?.length
       ? `Price chart: ${row.ohlcv.length} daily candles loaded.`
-      : "Price chart: placeholder, chart will load here in a later stage.";
+      : "Price chart: not available yet.";
     detail.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -210,7 +220,7 @@
       .then((json) => { data = json; renderAll(); updateLastUpdated(json); })
       .catch(() => fetch("data/sample.json")
         .then((r) => r.json())
-        .then((json) => { data = json; renderAll(); updateLastUpdated({ ...json, source: "sample", error: "Live data unavailable, showing sample data." }); })
+        .then((json) => { data = json; renderAll(); updateLastUpdated({ ...json, updated: new Date().toISOString(), source: "sample", error: "Live data unavailable, showing sample data." }); })
         .catch(() => { renderAll(); updateLastUpdated({ updated: null, error: "Live data unavailable, showing sample data." }); }));
   }
 })();

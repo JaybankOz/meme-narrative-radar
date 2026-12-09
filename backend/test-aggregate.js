@@ -62,6 +62,13 @@ check("Pump.fun tokens_7d 3", pump.tokens_7d === 3);
 check("Launchlab change24h 50", approx(rows.find((r) => r.id === "raydium-launchlab").change_24h, 50, 0.5));
 check("LetsBonk dollar24h ~1818", approx(rows.find((r) => r.id === "letsbonk-fun").fdv_change_24h, 1_818, 5));
 check("Biggest loser is Pump.fun", biggestLoser.id === "pump-fun");
+// No real loser: all launchpads up or empty -> biggestLoser must be null,
+// never a fake value. Use only up pools.
+const upPools = pools.filter((x) => x.change24h >= 0);
+const upLeague = buildLaunchpadLeague(upPools, now);
+check("Biggest loser is null when no launchpad lost money", upLeague.biggestLoser === null);
+const emptyLeague = buildLaunchpadLeague([], now);
+check("Biggest loser is null when no pools at all", emptyLeague.biggestLoser === null);
 
 const rugs = buildRugBoard(pools, getPeak, now);
 check("Rug Board has exactly RUGDOG", rugs.length === 1 && rugs[0].token === "RUGDOG");

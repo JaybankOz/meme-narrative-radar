@@ -25,6 +25,30 @@ const narrativeCases = [
   ["Mystery", "MYS", ["cat-themed"], "Cat"],
   ["Mystery", "MYS", ["artificial-intelligence"], "AI"],
   ["Husky Inu", "HUSKY", [], "Dog"],
+  // Live tokens seen on the site 09 Dec.
+  ["Justice For Poppy", "POPPY", [], "Dog"],
+  ["Act I", "ACT", [], "AI"],
+  ["ALM", "ALM", [], "Other"],
+  ["SI", "SI", [], "Other"],
+  ["QI", "QI", [], "Other"],
+  ["mihao", "MIHAO", [], "Other"],
+  ["LIANG", "LIANG", [], "Other"],
+  // Expanded rules.
+  ["Garfield", "GARFIELD", [], "Cat"],
+  ["Hoppy Toad", "HOPPY", [], "Frog"],
+  ["Brett Frog", "BRETT", [], "Frog"],
+  ["AI Singularity", "SING", [], "AI"],
+  ["Action Coin", "ACTION", [], "Other"], // "act" inside "action" must not tag AI
+  ["Virtuals Agent", "VIRTUAL", [], "AI"],
+  ["Obama Vote", "OBAMA", [], "Political"],
+  ["Kardashian Star", "KARDASH", [], "Celebrity"],
+  ["World Cup Goal", "GOAL", [], "Sports"],
+  ["Donut Cake", "DONUT", [], "Food"],
+  ["Chihuahua Pup", "CHIHUAHUA", [], "Dog"],
+  ["Nyan Cat", "NYAN", [], "Cat"],
+  ["Mystery", "MYS", ["frog-themed"], "Frog"],
+  ["Mystery", "MYS", ["political"], "Political"],
+  ["Mystery", "MYS", ["food-and-drink"], "Food"],
 ];
 
 const launchpadCases = [

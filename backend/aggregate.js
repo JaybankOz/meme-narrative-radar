@@ -134,6 +134,7 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
     return {
       id,
       label,
+      tokens_total: new Set(cohort.map((p) => p.tokenAddress)).size,
       change_1h: c1.change,
       change_6h: c6.change,
       change_24h: c24.change,
@@ -145,7 +146,11 @@ const buildLaunchpadLeague = (pools, now = Date.now()) => {
       top_loser: byChange.length ? fmtTop(byChange[byChange.length - 1], byChange[byChange.length - 1].change24h) : "none",
     };
   });
-  const biggestLoser = [...rows].sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0] ?? null;
+  // Biggest loser only when a launchpad actually had tokens and
+  // actually lost dollars. Otherwise null: the frontend shows
+  // "No losing launchpad today", never a fake dollar loss.
+  const losers = rows.filter((r) => (r.tokens_total ?? 0) > 0 && r.fdv_change_24h < 0);
+  const biggestLoser = losers.sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0] ?? null;
   return { rows, biggestLoser };
 };
 
