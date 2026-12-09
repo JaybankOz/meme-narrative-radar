@@ -67,6 +67,18 @@ check("Launchpad row has no top loser cell: RUGDOG is not rendered",
 check("Launchpad top gainer is a clickable token button with its CA",
   lpHtml.includes('data-token-address="DogMintAddress11111111111111111111111111"'));
 
+// Rug Board Risk cell is just "High risk": no "Suspected" and no
+// "not enough history" suffix, even for a first-seen rug row.
+const rugRows = [{
+  token: "RUGDOG", tokenName: "Rug Dog", tokenAddress: "RugMintAddress1111111111111111111111111", poolAddress: "addr3",
+  imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000001, fdv: 1_000, liquidity: 1_000,
+  down_1h: -40, down_6h: -80, down_24h: -96, value_destroyed: 24_000, liquidity_pulled: 11_000, liquidity_down: -91.7,
+  risk: "High risk", isNew: true, history: "new, not enough history", narrative: "Dog",
+}];
+const rugHtml = render.rugs({ rugs: rugRows }, "24h", "all", { key: "down", dir: "asc" });
+check("Rug Risk cell is just High risk, nothing else",
+  rugHtml.includes("High risk") && !rugHtml.includes("Suspected") && !rugHtml.includes("not enough history"));
+
 // Headers in index.html must match the row order.
 const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const headerOrder = (sectionId) => {
@@ -79,6 +91,8 @@ check("Launchpad headers are label, top_gainer, change, fdv_change, tokens_7d",
   JSON.stringify(headerOrder("launchpad-league")) === JSON.stringify(["label", "top_gainer", "change", "fdv_change", "tokens_7d"]));
 check("No Top losers header anywhere in index.html",
   !indexHtml.includes("Top loser") && !indexHtml.includes("top_loser"));
+check("Rug Board copy has no Suspected or not enough history wording",
+  !indexHtml.includes("Suspected") && !indexHtml.includes("not enough history"));
 
 console.log(`Column order test: ${failures} failures.`);
 if (failures) process.exit(1);

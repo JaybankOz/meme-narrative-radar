@@ -24,7 +24,7 @@
 // up yet.
 // Liquidity drop = (reserveUsd - peakLiquidity) / peakLiquidity * 100.
 // On a pool's first sighting there is no peak history yet, so it is
-// marked isNew ("new, not enough history") and included on the price
+// marked isNew and included on the price
 // evidence alone. Once history exists, liquidityDown <= -50 is required.
 // A token down 90%+ in price whose liquidity has NOT dropped with
 // established history is a price crash, not a rug, and stays off the
@@ -522,7 +522,7 @@ const buildRugBoard = (pools, getPeak, now = Date.now()) => {
       value_destroyed: Math.max(0, valueDestroyed),
       liquidity_pulled: Math.max(0, peakLiquidity - pool.reserveUsd),
       liquidity_down: liquidityDown,
-      risk: "Suspected rug, high risk",
+      risk: "High risk",
       isNew,
       history: isNew ? "new, not enough history" : null,
       narrative: tagNarrative(pool.tokenName, pool.tokenSymbol, pool.categories ?? []),

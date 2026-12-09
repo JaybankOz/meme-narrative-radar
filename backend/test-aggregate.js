@@ -145,7 +145,7 @@ check("Rug excludes HALF (-50% 24h, not dead)", !deadRugs.some((r) => r.token ==
 // must NOT appear in Rug, and there is no "At risk" label. DEAD
 // (-99%) must appear in Rug as a suspected rug.
 check("Rug excludes ATRISK (-85% 24h, below the -90% rug line)", !deadRugs.some((r) => r.token === "ATRISK"));
-check("DEAD rug risk is 'Suspected rug, high risk'", deadRugs.find((r) => r.token === "DEAD")?.risk === "Suspected rug, high risk");
+check("DEAD rug risk is 'High risk'", deadRugs.find((r) => r.token === "DEAD")?.risk === "High risk");
 check("Bonding keeps ATRISK (-85% 24h, above the -90% dead line)", deadBonding.some((b) => b.token === "ATRISK"));
 check("DEAD rug is marked new, not enough history", deadRugs.find((r) => r.token === "DEAD")?.isNew === true);
 check("DEAD rug liquidity pulled is 0, not a fake number", deadRugs.find((r) => r.token === "DEAD")?.liquidity_pulled === 0);
@@ -167,7 +167,7 @@ check("Biggest loser is null when no pools at all", emptyLeague.biggestLoser ===
 
 const rugs = buildRugBoard(pools, getPeak, now);
 check("Rug Board has exactly RUGDOG", rugs.length === 1 && rugs[0].token === "RUGDOG");
-check("RUGDOG risk is 'Suspected rug, high risk'", rugs[0].risk === "Suspected rug, high risk");
+check("RUGDOG risk is 'High risk'", rugs[0].risk === "High risk");
 check("RUGDOG value destroyed 24000", approx(rugs[0].value_destroyed, 24_000, 5));
 check("RUGDOG liquidity pulled 11000", approx(rugs[0].liquidity_pulled, 11_000, 5));
 check("RUGDOG liquidity down ~-91.7", approx(rugs[0].liquidity_down, -91.7, 0.5));

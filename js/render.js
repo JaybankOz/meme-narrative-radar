@@ -174,7 +174,7 @@
       if (k === "launchpad") return r.launchpad_label;
       return r[k];
     });
-    if (!rows.length) return `<tr><td colspan="7">No suspected rugs for this launchpad yet.</td></tr>`;
+    if (!rows.length) return `<tr><td colspan="7">No rugs for this launchpad yet.</td></tr>`;
     return rows
       .map(
         (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
@@ -183,7 +183,7 @@
           `<td data-flash-key="rug:${r.tokenAddress}:value_destroyed">${F.fmtUsd(r.value_destroyed)}</td>` +
           `<td data-flash-key="rug:${r.tokenAddress}:liquidity_pulled">${F.fmtUsd(r.liquidity_pulled)}</td>` +
           `<td class="loss">${F.fmtPct(r.liquidity_down)}</td>` +
-          `<td class="high-risk">${r.risk}${r.history ? ` — ${r.history}` : ""}</td></tr>`
+          `<td class="high-risk">${r.risk}</td></tr>`
       )
       .join("");
   };
