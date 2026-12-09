@@ -1,1 +1,16 @@
-{"description":"Meme Narrative Radar, a Solana memecoin analytical platform for the Long Tail CoinGecko API Hackathon, Analytics Data and Media track.","engines":{"node":">=18"},"license":"MIT","main":"backend/server.js","name":"meme-narrative-radar","scripts":{"dev":"node --watch backend/server.js","start":"node backend/server.js"},"version":"0.4.0"}
+{
+  "description": "Meme Narrative Radar, a Solana memecoin analytical platform for the Long Tail CoinGecko API Hackathon, Analytics Data and Media track.",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "main": "backend/server.js",
+  "name": "meme-narrative-radar",
+  "scripts": {
+    "dev": "node --watch backend/server.js",
+    "start": "node backend/server.js",
+    "test": "node backend/test-tagging.js && node backend/test-aggregate.js",
+    "test:coingecko": "node backend/test-coingecko.js"
+  },
+  "version": "0.8.0"
+}

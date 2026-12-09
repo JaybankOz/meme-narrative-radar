@@ -117,7 +117,7 @@
           `<td>${F.fmtUsd(r.value_destroyed)}</td>` +
           `<td>${F.fmtUsd(r.liquidity_pulled)}</td>` +
           `<td class="loss">${F.fmtPct(r.liquidity_down)}</td>` +
-          `<td class="high-risk">${r.risk}</td></tr>`
+          `<td class="high-risk">${r.risk}${r.history ? ` — ${r.history}` : ""}</td></tr>`
       )
       .join("");
   };

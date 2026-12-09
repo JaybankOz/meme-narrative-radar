@@ -1,5 +1,5 @@
-// server.js - Stage 4 backend skeleton. No CoinGecko yet.
-// Serves the static frontend from the project root, and the API from routes.js.
+// server.js - Stage 8 backend. Live CoinGecko data via backend/snapshot.js,
+// cached, with sample fallback. Serves the static frontend too.
 // Run it with: npm start
 // Then open: http://127.0.0.1:3000
 const http = require("node:http");
@@ -39,9 +39,17 @@ const serveStatic = (req, res) => {
 
 const server = http.createServer((req, res) => {
   if (req.url.startsWith("/api/")) {
-    if (handleApi(req, res, cache)) return;
-    res.writeHead(404, { "content-type": "application/json" });
-    res.end(JSON.stringify({ error: "api route not found" }));
+    handleApi(req, res, cache).then((handled) => {
+      if (!handled) {
+        res.writeHead(404, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "api route not found" }));
+      }
+    }).catch(() => {
+      if (!res.headersSent) {
+        res.writeHead(500, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "api error" }));
+      }
+    });
     return;
   }
   if (!serveStatic(req, res)) {
@@ -51,6 +59,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
-  console.log(`Meme Narrative Radar Stage 4 running at http://${config.host}:${config.port}`);
+  console.log(`Meme Narrative Radar Stage 8 running at http://${config.host}:${config.port}`);
   console.log("API: /api/health, /api/snapshot, /api/token/:address");
 });

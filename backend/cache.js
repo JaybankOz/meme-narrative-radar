@@ -18,6 +18,11 @@ class Cache {
     return this.snapshot;
   }
 
+  // Last good snapshot even when stale, for the Stage 8 fallback.
+  getStaleSnapshot() {
+    return this.snapshot;
+  }
+
   setSnapshot(snapshot) {
     this.snapshot = snapshot;
     this.snapshotAt = Date.now();

@@ -17,19 +17,25 @@ Deploy this repo on Vercel, or run it locally with `npm start` and open http://1
 - Rug Board: suspected rugs only, ranked by value destroyed. Rule is price down more than 90 percent in 24h plus a sharp liquidity drop. Peaks come from our own snapshot history since first seen.
 - Token Detail: click any token to see its price, FDV, liquidity and launchpad.
 - Daily Recap: one snapshot for today, with a copy button.
-- Every table header is clickable to sort. Every board has its own 1h, 6h and 24h control.
+- Every table header is clickable to sort. The time filter buttons above the tables were removed; timeframe is fixed at 24h and the 1h, 6h and 24h change headers in Bonding Radar do the sorting.
 
 ## How CoinGecko API is used
 
 CoinGecko API data is core to this app. All market data shown comes from CoinGecko, attributed wherever it is shown.
 
-Endpoints used, in Stage 5 onward:
+Endpoints actually used (backend/coingecko.js is the only file that calls CoinGecko):
 
-- `GET /api/dex?network=solana` style pool listings, via the CoinGecko onchain API, to find new and trending Solana pools on Pump.fun, Raydium Launchlab and LetsBonk.
-- Token pool data, including `fdv_usd`, `reserve_in_usd`, price change and volume, for the Bonding Radar, Launchpad League and Rug Board.
-- Token info and pool OHLCV for Token Detail.
+- `GET /onchain/networks/solana/trending_pools?include=base_token,quote_token,dex` — trending pools, the main snapshot source.
+- `GET /onchain/networks/solana/dexes/{pump-fun,raydium-launchlab,letsbonk-fun}/pools?include=base_token,dex` — pools per launchpad, one page each.
+- `GET /onchain/networks/solana/new_pools?include=base_token,dex` — newest pools for the 7-day cohort. Needs a key, skipped without one.
+- `GET /onchain/networks/solana/tokens/{address}?include=top_pools` — token info for Token Detail. No holder data is returned by this endpoint, and no holder call is built.
+- `GET /onchain/networks/solana/pools/{pool}/ohlcv/day?aggregate=1&limit=30` — daily candles for Token Detail.
 
-In Stage 4, the backend serves a sample snapshot from `data/sample.json` through `/api/snapshot`, with no CoinGecko calls yet. That lets the frontend, sorting, filters and token detail be tested end to end before live data is wired in.
+Base URL is https://api.coingecko.com/api/v3/onchain with header x-cg-demo-api-key for a demo / Analyst key, or https://pro-api.coingecko.com/api/v3/onchain with header x-cg-pro-api-key when COINGECKO_API_TIER=pro. The key is read only from the COINGECKO_API_KEY environment variable, never logged, and never sent to the browser.
+
+How the numbers are made: narrative change is FDV-weighted, dollar move is current FDV minus FDV derived from the price change (fdv / (1 + change / 100)). Bonding score is change1h + 0.5 * change6h + 0.2 * volume growth (capped at 100) + 0.1 * bonding progress, where bonding progress is an estimate, min(99, fdv / 100000 * 100), and a pool counts as bonding while fdv is under $100,000. Rug value destroyed is max(peak FDV, FDV 24h ago) minus current FDV, liquidity pulled is peak liquidity minus current liquidity, peaks come from our own snapshot store (timestamp, fdv_usd, reserve_in_usd, kept 24h), because CoinGecko returns current values only.
+
+In Stage 8, the backend serves a live snapshot from `/api/snapshot`, cached for 5 minutes, with a sample fallback when live data fails. Without a CoinGecko key, the onchain endpoints return 401 from this environment, so the app shows the sample snapshot with the note "Live data unavailable, showing sample data."
 
 ## How to run
 
@@ -43,9 +49,9 @@ Copy `.env.example` to `.env` and add your CoinGecko API key when you reach Stag
 
 ## API
 
-- `GET /api/health` returns `{ ok: true, stage: 4, coingecko: false }`
-- `GET /api/snapshot` returns the current snapshot, cached for 5 minutes
-- `GET /api/token/:address` returns one token from the snapshot, or 404
+- `GET /api/health` returns `{ ok: true, stage: 8, coingecko: true/false }`
+- `GET /api/snapshot` returns the live snapshot, cached for 5 minutes, or the sample snapshot with an error note when live data fails
+- `GET /api/token/:address` returns one token from the snapshot, or a live CoinGecko lookup for a real Solana address, or 404
 
 The same routes are available as Vercel serverless functions under `api/`.
 

@@ -1,14 +1,11 @@
-// routes.js - API routes only. No CoinGecko calls in Stage 4.
-// GET /api/health -> { ok: true, ... }
-// GET /api/snapshot -> the sample snapshot from data/sample.json, cached.
-// GET /api/token/:address -> one token from the sample snapshot, or 404.
-const fs = require("node:fs");
-const config = require("./config");
-
-const loadSample = () => {
-  const raw = fs.readFileSync(config.samplePath, "utf8");
-  return JSON.parse(raw);
-};
+// routes.js - API routes only. No CoinGecko calls here directly;
+// backend/snapshot.js builds the snapshot, this file only serves it.
+// GET /api/health -> { ok: true, stage, coingecko: hasKey, ... }
+// GET /api/snapshot -> live snapshot when fresh, cached snapshot when
+//   still fresh, last good snapshot or sample snapshot when live fails.
+// GET /api/token/:address -> one token from the snapshot, or a live
+//   CoinGecko lookup for a real Solana address, or 404.
+const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail } = require("./snapshot");
 
 const sendJson = (res, status, obj) => {
   const body = JSON.stringify(obj);
@@ -20,43 +17,53 @@ const sendJson = (res, status, obj) => {
   res.end(body);
 };
 
-const handleApi = (req, res, cache) => {
+const looksLikeAddress = (value) => /^[A-Za-z0-9]{32,44}$/.test(value);
+
+const handleApi = async (req, res, cache) => {
   const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
   const path = url.pathname;
 
   if (req.method === "GET" && path === "/api/health") {
-    sendJson(res, 200, { ok: true, stage: 4, coingecko: false, updatedAt: new Date().toISOString() });
+    sendJson(res, 200, {
+      ok: true,
+      stage: 8,
+      coingecko: Boolean(process.env.COINGECKO_API_KEY),
+      updatedAt: new Date().toISOString(),
+    });
     return true;
   }
 
   if (req.method === "GET" && path === "/api/snapshot") {
-    const cached = cache.getSnapshot();
-    if (cached) {
-      sendJson(res, 200, { ...cached, cached: true });
-      return true;
-    }
     try {
-      const snapshot = loadSample();
-      cache.setSnapshot(snapshot);
-      sendJson(res, 200, { ...snapshot, cached: false });
+      const snapshot = await getSnapshot(cache);
+      sendJson(res, 200, snapshot);
     } catch (err) {
-      sendJson(res, 500, { error: "sample snapshot could not be loaded" });
+      sendJson(res, 500, { error: "snapshot could not be built" });
     }
     return true;
   }
 
   const tokenMatch = path.match(/^\/api\/token\/([^/]+)$/);
   if (req.method === "GET" && tokenMatch) {
-    const name = decodeURIComponent(tokenMatch[1]).toUpperCase();
+    const name = decodeURIComponent(tokenMatch[1]);
     try {
-      const snapshot = cache.getSnapshot() ?? loadSample();
-      const all = [...(snapshot.bonding ?? []), ...(snapshot.rugs ?? [])];
-      const token = all.find((t) => String(t.token).toUpperCase() === name);
-      if (!token) {
-        sendJson(res, 404, { error: "token not found", token: name });
+      const snapshot = await getSnapshot(cache);
+      const token = findTokenInSnapshot(snapshot, name);
+      if (token) {
+        sendJson(res, 200, token);
         return true;
       }
-      sendJson(res, 200, token);
+      if (looksLikeAddress(name)) {
+        try {
+          const live = await getLiveTokenDetail(name);
+          sendJson(res, 200, live);
+          return true;
+        } catch (err) {
+          sendJson(res, 404, { error: "token not found", token: name });
+          return true;
+        }
+      }
+      sendJson(res, 404, { error: "token not found", token: name });
     } catch (err) {
       sendJson(res, 500, { error: "token lookup failed" });
     }

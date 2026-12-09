@@ -1,0 +1,191 @@
+// aggregate.js - Stage 7. One function per board, pure maths on
+// normalised pools (see backend/coingecko.js). No CoinGecko calls,
+// no rendering, no holders anywhere.
+//
+// FDV only, never market_cap_usd. FDV at time T is derived from the
+// current FDV and the price change since T:
+//   fdvAtT = fdvUsd / (1 + changeT / 100)
+// Dollar move over T = fdvUsd - fdvAtT. Percent move over T for a
+// group = sum(dollar moves) / sum(fdvAtT) * 100.
+//
+// Bonding score (explainable, hand-checkable):
+//   score = change1h + 0.5 * change6h + 0.2 * min(volumeGrowth, 100)
+//           + 0.1 * bondingProgress
+// where volumeGrowth = (volume1h - volume6h/6) / (volume6h/6) * 100,
+// i.e. this hour's volume rate versus the average hourly rate over
+// the last 6 hours. Bonding progress is an estimate:
+//   progress = min(99, fdvUsd / 100_000 * 100)
+// A pool is bonding while fdvUsd < 100_000.
+//
+// Rug rule: change24h <= -90 AND a sharp liquidity drop.
+// Liquidity drop = (reserveUsd - peakLiquidity) / peakLiquidity * 100.
+// On a pool's first sighting there is no peak history yet, so it is
+// marked isNew ("new, not enough history") and included on the price
+// evidence alone. Once history exists, liquidityDown <= -50 is required.
+// Value destroyed = max(peakFdv, fdv24hAgo) - fdvUsd.
+// Liquidity pulled = peakLiquidity - reserveUsd (0 when no peak yet).
+const { tagNarrative, tagLaunchpad, LAUNCHPADS } = require("./tagging");
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const BONDING_FDV_CAP = 100_000;
+
+const fdvAt = (fdvUsd, changePct) => fdvUsd / (1 + changePct / 100);
+const fmtTop = (pool, change) => `${pool.tokenSymbol || pool.token} ${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+
+const ageLabel = (createdAt, now) => {
+  if (!createdAt) return "unknown";
+  const mins = Math.max(0, Math.round((now - new Date(createdAt).getTime()) / 60_000));
+  if (mins < 60) return `${mins}m`;
+  if (mins < 24 * 60) return `${Math.round(mins / 60)}h`;
+  return `${Math.round(mins / (24 * 60))}d`;
+};
+
+const volumeGrowth = (pool) => {
+  const avgHourly6h = pool.volume6h / 6;
+  if (!avgHourly6h) return 0;
+  return ((pool.volume1h - avgHourly6h) / avgHourly6h) * 100;
+};
+
+const groupChange = (pools, timeframe) => {
+  // timeframe: "1h" | "6h" | "24h" -> { change, dollar }
+  const key = timeframe === "1h" ? "change1h" : timeframe === "6h" ? "change6h" : "change24h";
+  let fdvNow = 0;
+  let fdvThen = 0;
+  for (const p of pools) {
+    fdvNow += p.fdvUsd;
+    fdvThen += fdvAt(p.fdvUsd, p[key]);
+  }
+  const dollar = fdvNow - fdvThen;
+  return { change: fdvThen ? (dollar / fdvThen) * 100 : 0, dollar };
+};
+
+const buildNarrativeBoard = (pools) => {
+  const groups = new Map();
+  for (const pool of pools) {
+    const narrative = tagNarrative(pool.tokenName, pool.tokenSymbol, pool.categories ?? []);
+    if (!groups.has(narrative)) groups.set(narrative, []);
+    groups.get(narrative).push(pool);
+  }
+  return [...groups.entries()].map(([name, rows]) => {
+    const c1 = groupChange(rows, "1h");
+    const c6 = groupChange(rows, "6h");
+    const c24 = groupChange(rows, "24h");
+    const byChange = [...rows].sort((a, b) => b.change24h - a.change24h);
+    const tokens = new Set(rows.map((r) => r.tokenAddress)).size;
+    return {
+      name,
+      change_1h: c1.change,
+      change_6h: c6.change,
+      change_24h: c24.change,
+      dollar_1h: c1.dollar,
+      dollar_6h: c6.dollar,
+      dollar_24h: c24.dollar,
+      tokens,
+      top_gainer: fmtTop(byChange[0], byChange[0].change24h),
+      top_loser: fmtTop(byChange[byChange.length - 1], byChange[byChange.length - 1].change24h),
+    };
+  }).sort((a, b) => b.change_24h - a.change_24h);
+};
+
+const buildBondingRadar = (pools, now = Date.now()) => {
+  const bonding = pools
+    .filter((p) => p.fdvUsd > 0 && p.fdvUsd < BONDING_FDV_CAP)
+    .map((p) => {
+      const progress = Math.min(99, (p.fdvUsd / BONDING_FDV_CAP) * 100);
+      const growth = volumeGrowth(p);
+      const score = p.change1h + 0.5 * p.change6h + 0.2 * Math.min(growth, 100) + 0.1 * progress;
+      const launchpad = tagLaunchpad(p.dexId, p);
+      return {
+        token: p.tokenSymbol || p.token,
+        tokenName: p.tokenName,
+        tokenAddress: p.tokenAddress,
+        poolAddress: p.poolAddress,
+        launchpad: launchpad.id,
+        launchpad_label: launchpad.label,
+        inferred: launchpad.inferred,
+        price: p.priceUsd,
+        fdv: p.fdvUsd,
+        liquidity: p.reserveUsd,
+        change_1h: p.change1h,
+        change_6h: p.change6h,
+        change_24h: p.change24h,
+        volume_24h: p.volume24h,
+        bonding_progress: progress,
+        age: ageLabel(p.createdAt, now),
+        narrative: tagNarrative(p.tokenName, p.tokenSymbol, p.categories ?? []),
+        score,
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+  return bonding;
+};
+
+const buildLaunchpadLeague = (pools, now = Date.now()) => {
+  const rows = Object.values(LAUNCHPADS).map(({ id, label }) => {
+    const cohort = pools.filter((p) => tagLaunchpad(p.dexId, p).id === id);
+    const c1 = groupChange(cohort, "1h");
+    const c6 = groupChange(cohort, "6h");
+    const c24 = groupChange(cohort, "24h");
+    const tokens7d = new Set(
+      cohort.filter((p) => p.createdAt && now - new Date(p.createdAt).getTime() <= SEVEN_DAYS_MS).map((p) => p.tokenAddress)
+    ).size;
+    const byChange = [...cohort].sort((a, b) => b.change24h - a.change24h);
+    return {
+      id,
+      label,
+      change_1h: c1.change,
+      change_6h: c6.change,
+      change_24h: c24.change,
+      fdv_change_1h: c1.dollar,
+      fdv_change_6h: c6.dollar,
+      fdv_change_24h: c24.dollar,
+      tokens_7d: tokens7d,
+      top_gainer: byChange.length ? fmtTop(byChange[0], byChange[0].change24h) : "none",
+      top_loser: byChange.length ? fmtTop(byChange[byChange.length - 1], byChange[byChange.length - 1].change24h) : "none",
+    };
+  });
+  const biggestLoser = [...rows].sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0] ?? null;
+  return { rows, biggestLoser };
+};
+
+const buildRugBoard = (pools, getPeak, now = Date.now()) => {
+  const rugs = [];
+  for (const pool of pools) {
+    if (pool.change24h > -90) continue;
+    if (!(pool.reserveUsd > 0)) continue; // reserve_in_usd 0.0 excluded
+    const peak = getPeak ? getPeak(pool.poolAddress || pool.tokenAddress) : null;
+    const isNew = !peak || (now - (peak.firstSeenAt ?? now) < ONE_HOUR_MS);
+    const peakFdv = peak?.peakFdv ?? 0;
+    const peakLiquidity = peak?.peakLiquidity ?? 0;
+    const liquidityDown = peakLiquidity > 0 ? ((pool.reserveUsd - peakLiquidity) / peakLiquidity) * 100 : 0;
+    if (!isNew && liquidityDown > -50) continue; // down in price, not down in liquidity: not a rug
+    const fdv24hAgo = fdvAt(pool.fdvUsd, pool.change24h);
+    const valueDestroyed = Math.max(peakFdv, fdv24hAgo) - pool.fdvUsd;
+    const launchpad = tagLaunchpad(pool.dexId, pool);
+    rugs.push({
+      token: pool.tokenSymbol || pool.token,
+      tokenName: pool.tokenName,
+      tokenAddress: pool.tokenAddress,
+      poolAddress: pool.poolAddress,
+      launchpad: launchpad.id,
+      launchpad_label: launchpad.label,
+      price: pool.priceUsd,
+      fdv: pool.fdvUsd,
+      liquidity: pool.reserveUsd,
+      down_1h: pool.change1h,
+      down_6h: pool.change6h,
+      down_24h: pool.change24h,
+      value_destroyed: Math.max(0, valueDestroyed),
+      liquidity_pulled: Math.max(0, peakLiquidity - pool.reserveUsd),
+      liquidity_down: liquidityDown,
+      risk: "Suspected rug, high risk",
+      isNew,
+      history: isNew ? "new, not enough history" : null,
+      narrative: tagNarrative(pool.tokenName, pool.tokenSymbol, pool.categories ?? []),
+    });
+  }
+  return rugs.sort((a, b) => b.value_destroyed - a.value_destroyed);
+};
+
+module.exports = { buildNarrativeBoard, buildBondingRadar, buildLaunchpadLeague, buildRugBoard, fdvAt, volumeGrowth };

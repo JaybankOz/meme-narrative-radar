@@ -47,6 +47,41 @@
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => [...document.querySelectorAll(sel)];
 
+  const updateLastUpdated = (snapshot) => {
+    const el = $("#last-updated");
+    if (!el) return;
+    const when = snapshot.updated ?? snapshot.updatedAt;
+    el.textContent = when
+      ? `Last updated: ${new Date(when).toLocaleString()} (${snapshot.source ?? "sample"})`
+      : "Last updated: placeholder, not yet live";
+    const status = $("#data-status");
+    if (status) status.textContent = snapshot.error ?? "";
+  };
+
+  const updateRecap = () => {
+    const narrative = data.narratives?.[0];
+    const launchpad = [...(data.launchpads ?? [])].sort((a, b) => b.change_24h - a.change_24h)[0];
+    const loser = data.biggestLoser ?? [...(data.launchpads ?? [])].sort((a, b) => a.fdv_change_24h - b.fdv_change_24h)[0];
+    const fastest = data.bonding?.[0];
+    const rug = data.rugs?.[0];
+    const setRecap = (items) => {
+      const list = $("#recap-list");
+      if (!list) return;
+      [...list.querySelectorAll("li")].forEach((li, i) => { if (items[i]) li.textContent = items[i]; });
+    };
+    if (narrative && launchpad && loser && fastest && rug) {
+      setRecap([
+        `Winning narrative today: ${narrative.name}, ${window.MNR.format.fmtPct(narrative.change_24h)}`,
+        `Winning launchpad today: ${launchpad.label}, ${window.MNR.format.fmtPct(launchpad.change_24h)}, ${window.MNR.format.fmtSignedUsd(launchpad.fdv_change_24h)}`,
+        `Biggest loser launchpad today: ${loser.label}, ${window.MNR.format.fmtSignedUsd(loser.fdv_change_24h)}`,
+        `Fastest bonding token today: ${fastest.token}, ${window.MNR.format.fmtPct(fastest.change_1h)} in 1 hour`,
+        `Biggest suspected rug today: ${rug.token}, ${window.MNR.format.fmtUsd(rug.value_destroyed)} value destroyed`,
+      ]);
+      const line = $("#biggest-loser-line");
+      if (line) line.textContent = `Biggest loser launchpad in dollars today: ${loser.label}, ${window.MNR.format.fmtSignedUsd(loser.fdv_change_24h)}. Top losing token from that launchpad: ${loser.top_loser}.`;
+    }
+  };
+
   const renderAll = () => {
     $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"]);
     $("#bonding-radar tbody").innerHTML = window.MNR.render.bonding(data, state.timeframes["bonding-radar"], state.launchpad, state.sorts["bonding-radar"]);
@@ -54,6 +89,7 @@
     $("#rug-board tbody").innerHTML = window.MNR.render.rugs(data, state.timeframes["rug-board"], state.launchpad, state.sorts["rug-board"]);
     markActiveTimeColumns();
     markSortArrows();
+    updateRecap();
   };
 
   const markSortArrows = () => {
@@ -78,21 +114,28 @@
     btn.setAttribute("aria-pressed", "true");
   };
 
-  const openTokenDetail = (name) => {
+  const openTokenDetail = async (name) => {
     const t = [...data.bonding, ...data.rugs].find((x) => x.token === name);
     const detail = $("#token-detail");
     detail.hidden = false;
-    if (!t) {
-      $("#detail-token").textContent = `Token: ${name} (not in fake data)`;
+    // Live detail for a real address not in the snapshot: ask the API.
+    const live = !t && window.location.protocol !== "file:" ? await fetch(`/api/token/${encodeURIComponent(name)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+    const row = t ?? live;
+    if (!row) {
+      $("#detail-token").textContent = `Token: ${name} (not found)`;
       detail.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    $("#detail-token").textContent = `Token: ${t.token}`;
-    $("#detail-narrative").textContent = `Narrative: ${t.narrative ?? "placeholder"}`;
-    $("#detail-launchpad").textContent = `Launchpad: ${t.launchpad_label}`;
-    $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(t.price)}</td><td>` +
-      `${window.MNR.format.fmtUsd(t.fdv)}</td><td>${window.MNR.format.fmtUsd(t.liquidity)}</td>` +
-      `<td>Placeholder, no flags yet</td></tr>`;
+    $("#detail-token").textContent = `Token: ${row.token}`;
+    $("#detail-narrative").textContent = `Narrative: ${row.narrative ?? "placeholder"}`;
+    $("#detail-launchpad").textContent = `Launchpad: ${row.launchpad_label ?? row.launchpad ?? "placeholder"}`;
+    $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
+      `${window.MNR.format.fmtUsd(row.fdv)}</td><td>${window.MNR.format.fmtUsd(row.liquidity)}</td>` +
+      `<td>${(row.securityFlags ?? ["Placeholder, no flags yet"]).join("; ")}</td></tr>`;
+    const chart = $("#detail-chart");
+    if (chart) chart.textContent = row.ohlcv?.length
+      ? `Price chart: ${row.ohlcv.length} daily candles loaded.`
+      : "Price chart: placeholder, chart will load here in a later stage.";
     detail.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -143,16 +186,31 @@
     }
   });
 
-  // Stage 4: try the backend first, then the sample file, then embedded data.
-  // On file:// there is no backend, so it falls back straight to embedded data.
-  renderAll();
-  if (window.location.protocol !== "file:") {
+  // Stage 8: show loading first, then live data from /api/snapshot.
+  // If live data fails, fall back to data/sample.json, then to the
+  // embedded SAMPLE, and say so in #data-status. Never a blank page.
+  const showLoading = () => {
+    const loading = (sel, colspan) => {
+      const tbody = document.querySelector(sel);
+      if (tbody) tbody.innerHTML = `<tr><td colspan="${colspan}">Loading live data…</td></tr>`;
+    };
+    loading("#narrative-board tbody", 6);
+    loading("#bonding-radar tbody", 11);
+    loading("#launchpad-league tbody", 6);
+    loading("#rug-board tbody", 7);
+  };
+
+  if (window.location.protocol === "file:") {
+    renderAll();
+    updateLastUpdated({ updated: null });
+  } else {
+    showLoading();
     fetch("/api/snapshot")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no snapshot"))))
-      .then((json) => { data = json; renderAll(); })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`snapshot failed with status ${r.status}`))))
+      .then((json) => { data = json; renderAll(); updateLastUpdated(json); })
       .catch(() => fetch("data/sample.json")
         .then((r) => r.json())
-        .then((json) => { data = json; renderAll(); })
-        .catch(() => { /* keep embedded SAMPLE */ }));
+        .then((json) => { data = json; renderAll(); updateLastUpdated({ ...json, source: "sample", error: "Live data unavailable, showing sample data." }); })
+        .catch(() => { renderAll(); updateLastUpdated({ updated: null, error: "Live data unavailable, showing sample data." }); }));
   }
 })();

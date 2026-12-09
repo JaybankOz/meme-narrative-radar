@@ -1,0 +1,74 @@
+// backend/test-aggregate.js - Stage 7 test. Run: node backend/test-aggregate.js
+// Hand-built pools with answers checked by hand (see comments).
+const { buildNarrativeBoard, buildBondingRadar, buildLaunchpadLeague, buildRugBoard } = require("./aggregate");
+
+const now = Date.now();
+const h = 3_600_000;
+const pool = (over) => ({
+  poolId: "solana_x", poolAddress: "addr", tokenAddress: "tok", token: "T", tokenName: "T",
+  tokenSymbol: "T", dexId: "pump-fun", priceUsd: 0.00001, fdvUsd: 10_000, reserveUsd: 1_000,
+  createdAt: new Date(now - h).toISOString(), change1h: 0, change6h: 0, change24h: 0,
+  volume1h: 0, volume6h: 0, volume24h: 0, buys24h: 0, sells24h: 0, ...over,
+});
+
+const pools = [
+  // P1 Dog, pump-fun. fdv24hAgo = 60000/2 = 30000, dollar +30000.
+  pool({ tokenAddress: "dog1", tokenName: "Dogecoin", tokenSymbol: "DOGE", fdvUsd: 60_000, reserveUsd: 9_000, change1h: 80, change6h: 200, change24h: 100, volume1h: 6_000, volume6h: 12_000, volume24h: 48_000, createdAt: new Date(now - 35 * 60_000).toISOString() }),
+  // P2 Cat, Launchlab. fdv24hAgo = 40000/1.5 = 26666.7, dollar +13333.3.
+  pool({ tokenAddress: "cat1", tokenName: "Popcat", tokenSymbol: "POPCAT", dexId: "raydium-launchlab", fdvUsd: 40_000, reserveUsd: 6_000, change1h: 40, change6h: 100, change24h: 50, volume1h: 2_000, volume6h: 6_000, volume24h: 20_000, createdAt: new Date(now - 2 * h).toISOString() }),
+  // P3 Rug Dog, pump-fun. fdv24hAgo = 1000/0.04 = 25000, peak 25000.
+  pool({ tokenAddress: "rug1", tokenName: "Rug Dog", tokenSymbol: "RUGDOG", fdvUsd: 1_000, reserveUsd: 1_000, change1h: -40, change6h: -80, change24h: -96, volume24h: 500, createdAt: new Date(now - 24 * h).toISOString() }),
+  // P4 Down in price but NOT down in liquidity: must NOT appear on Rug Board.
+  pool({ tokenAddress: "down1", tokenName: "Down Dog", tokenSymbol: "DOWNDOG", fdvUsd: 5_000, reserveUsd: 4_000, change24h: -95, volume24h: 500, createdAt: new Date(now - 2 * 24 * h).toISOString() }),
+  // P5 Food, LetsBonk. fdv24hAgo = 20000/1.1 = 18181.8, dollar +1818.2.
+  pool({ tokenAddress: "food1", tokenName: "Pizza Token", tokenSymbol: "PIZZA", dexId: "letsbonk-fun", fdvUsd: 20_000, reserveUsd: 3_000, change24h: 10, volume24h: 5_000, createdAt: new Date(now - 3 * 24 * h).toISOString() }),
+];
+
+const peaks = new Map([
+  ["addr", { peakFdv: 25_000, peakLiquidity: 12_000, samples: 5, firstSeenAt: now - 2 * h }],
+]);
+// P3 and P4 share poolAddress "addr" in this hand test; give P4 its own peak via token address fallback is not used, so override getPeak by poolAddress is ambiguous here.
+// To keep the test honest, give each pool a distinct address first:
+pools[0].poolAddress = "addr1"; pools[1].poolAddress = "addr2"; pools[2].poolAddress = "addr3"; pools[3].poolAddress = "addr4"; pools[4].poolAddress = "addr5";
+const peakByAddr = {
+  addr3: { peakFdv: 25_000, peakLiquidity: 12_000, samples: 5, firstSeenAt: now - 2 * h },
+  addr4: { peakFdv: 100_000, peakLiquidity: 4_100, samples: 5, firstSeenAt: now - 2 * h },
+};
+const getPeak = (id) => peakByAddr[id] ?? null;
+
+const approx = (a, b, tol = 1) => Math.abs(a - b) <= tol;
+let failures = 0;
+const check = (label, ok) => { if (!ok) { failures += 1; console.log(`FAIL ${label}`); } };
+
+const narratives = buildNarrativeBoard(pools);
+const dog = narratives.find((n) => n.name === "Dog");
+// Dog group is DOGE (fdvThen 30000), RUGDOG (25000) and DOWNDOG (100000):
+// fdvNow 66000, fdvThen 155000, dollar -89000, change -57.4%.
+check("Dog narrative change24h ~-57.4%", approx(dog.change_24h, -57.4, 0.5));
+check("Dog narrative dollar24h ~-89000", approx(dog.dollar_24h, -89_000, 5));
+check("Dog narrative tokens 3 (DOGE, RUGDOG, DOWNDOG)", dog.tokens === 3);
+check("Dog top gainer DOGE", dog.top_gainer.startsWith("DOGE"));
+check("Dog top loser RUGDOG -96%", dog.top_loser.startsWith("RUGDOG"));
+
+const bonding = buildBondingRadar(pools, now);
+check("Bonding first is DOGE (score 206)", bonding[0].token === "DOGE" && approx(bonding[0].score, 206, 0.5));
+check("Bonding second is POPCAT (score 114)", bonding[1].token === "POPCAT" && approx(bonding[1].score, 114, 0.5));
+check("Bonding progress DOGE 60", approx(bonding[0].bonding_progress, 60, 0.5));
+
+const { rows, biggestLoser } = buildLaunchpadLeague(pools, now);
+const pump = rows.find((r) => r.id === "pump-fun");
+check("Pump.fun fdv change24h ~-89000", approx(pump.fdv_change_24h, -89_000, 5));
+check("Pump.fun tokens_7d 3", pump.tokens_7d === 3);
+check("Launchlab change24h 50", approx(rows.find((r) => r.id === "raydium-launchlab").change_24h, 50, 0.5));
+check("LetsBonk dollar24h ~1818", approx(rows.find((r) => r.id === "letsbonk-fun").fdv_change_24h, 1_818, 5));
+check("Biggest loser is Pump.fun", biggestLoser.id === "pump-fun");
+
+const rugs = buildRugBoard(pools, getPeak, now);
+check("Rug Board has exactly RUGDOG", rugs.length === 1 && rugs[0].token === "RUGDOG");
+check("RUGDOG value destroyed 24000", approx(rugs[0].value_destroyed, 24_000, 5));
+check("RUGDOG liquidity pulled 11000", approx(rugs[0].liquidity_pulled, 11_000, 5));
+check("RUGDOG liquidity down ~-91.7", approx(rugs[0].liquidity_down, -91.7, 0.5));
+check("DOWNDOG excluded (price down, liquidity not down)", !rugs.some((r) => r.token === "DOWNDOG"));
+
+console.log(`Stage 7 test: ${failures} failures.`);
+if (failures) process.exit(1);
