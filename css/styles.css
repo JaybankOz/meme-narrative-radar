@@ -1,3 +1,10 @@
+/* Meme Narrative Radar — blue trading-terminal design.
+   Palette is blue first, in both modes. Light mode is clean
+   white / light blue. Dark mode is deep navy, not plain black.
+   Tables still fit the page: fixed layout, wrapping cells,
+   no horizontal slider on desktop. System fonts only, so
+   first paint stays fast (LCP target under 2.5s). */
+
 /* 1. Base */
 *,
 *::before,
@@ -7,40 +14,70 @@
 
 :root {
   color-scheme: light;
-  --page: #f5f6f7;
+  /* Blue palette — light mode */
+  --blue-950: #081f45;
+  --blue-900: #0b3d91;
+  --blue-700: #1d4ed8;
+  --blue-600: #2563eb;
+  --blue-500: #3b82f6;
+  --blue-400: #60a5fa;
+  --blue-300: #93c5fd;
+  --blue-200: #bfdbfe;
+  --blue-100: #dbeafe;
+  --blue-50: #eff6ff;
+  --cyan-500: #06b6d4;
+  --cyan-400: #22d3ee;
+  --page: #e8f1fc;
   --surface: #ffffff;
-  --surface-muted: #eef0f2;
-  --text: #20252b;
-  --muted: #59636e;
-  --border: #d7dce1;
-  --gain: #176b3a;
-  --loss: #a52b2b;
-  --risk-bg: #fff2d6;
-  --risk-text: #704b00;
-  --active-bg: #20252b;
+  --surface-muted: #dbeafe;
+  --surface-soft: #eff6ff;
+  --text: #0a1f44;
+  --muted: #4a6a94;
+  --border: #b9d2f2;
+  --border-strong: #93c5fd;
+  --accent: #2563eb;
+  --accent-deep: #0b3d91;
+  --accent-cyan: #06b6d4;
+  --gain: #15803d;
+  --loss: #b42318;
+  --risk-bg: #fee2e2;
+  --risk-text: #991b1b;
+  --active-bg: #0b3d91;
   --active-text: #ffffff;
+  --shadow: 0 8px 24px rgba(11, 61, 145, 0.09);
+  --shadow-soft: 0 2px 10px rgba(11, 61, 145, 0.07);
   --content-width: 76rem;
 }
 
 :root:has(#theme-toggle:checked) {
   color-scheme: dark;
-  --page: #11161b;
-  --surface: #1c232b;
-  --surface-muted: #28323c;
-  --text: #edf2f7;
-  --muted: #b0bbc7;
-  --border: #3d4956;
-  --gain: #66d991;
-  --loss: #ff8787;
-  --risk-bg: #453916;
-  --risk-text: #ffda7a;
-  --active-bg: #edf2f7;
-  --active-text: #11161b;
+  /* Blue palette — dark mode: deep navy terminal */
+  --page: #060d1f;
+  --surface: #0a1930;
+  --surface-muted: #12294d;
+  --surface-soft: #0d2140;
+  --text: #dbeafe;
+  --muted: #93b4d8;
+  --border: #1e3a5f;
+  --border-strong: #2f5a94;
+  --accent: #60a5fa;
+  --accent-deep: #93c5fd;
+  --accent-cyan: #22d3ee;
+  --gain: #4ade80;
+  --loss: #f87171;
+  --risk-bg: #450a0a;
+  --risk-text: #fca5a5;
+  --active-bg: #2563eb;
+  --active-text: #ffffff;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
 body {
   margin: 0;
-  background: var(--page);
+  background:
+    radial-gradient(1200px 320px at 50% -80px, rgba(37, 99, 235, 0.22), transparent 70%),
+    var(--page);
   color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.35;
@@ -50,6 +87,10 @@ body {
 button {
   color: inherit;
   font: inherit;
+}
+
+a {
+  color: var(--accent);
 }
 
 /* 2. Layout */
@@ -63,8 +104,18 @@ footer {
 header {
   display: grid;
   gap: 0.75rem;
-  padding-block: 2rem 1.5rem;
-  border-bottom: 1px solid var(--border);
+  padding: 1.5rem 1.25rem 1.25rem;
+  margin-top: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 1rem;
+  /* Blue hero band: deep navy to bright blue to cyan. */
+  background: linear-gradient(135deg, #081f45 0%, #0b3d91 45%, #2563eb 75%, #0891b2 100%);
+  color: #ffffff;
+  box-shadow: var(--shadow);
+}
+
+header p {
+  color: #dbeafe;
 }
 
 main {
@@ -93,6 +144,7 @@ header [role="group"] {
   justify-self: center;
   gap: 0.55rem;
   cursor: pointer;
+  color: #dbeafe;
 }
 
 .theme-toggle input {
@@ -101,9 +153,9 @@ header [role="group"] {
   height: 1.55rem;
   margin: 0;
   appearance: none;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
-  background: var(--surface-muted);
+  background: rgba(255, 255, 255, 0.22);
   cursor: pointer;
 }
 
@@ -114,17 +166,17 @@ header [role="group"] {
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
-  background: var(--muted);
+  background: #ffffff;
   content: "";
 }
 
 .theme-toggle input:checked::before {
   transform: translateX(1.2rem);
-  background: var(--text);
+  background: var(--cyan-400);
 }
 
 .theme-toggle input:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--cyan-400);
   outline-offset: 3px;
 }
 
@@ -133,8 +185,9 @@ section {
   min-width: 0;
   padding: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   background: var(--surface);
+  box-shadow: var(--shadow-soft);
 }
 
 section > * + * {
@@ -148,17 +201,22 @@ p {
 }
 
 h1 {
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-size: clamp(1.75rem, 4vw, 2.4rem);
   line-height: 1.2;
   text-align: center;
+  letter-spacing: -0.02em;
+  color: #ffffff;
 }
 
 h2 {
   font-size: 1.35rem;
   line-height: 1.3;
+  color: var(--accent-deep);
+  text-align: left;
+  padding-left: 0.65rem;
+  border-left: 4px solid var(--accent);
 }
 
-header p,
 section > p,
 footer {
   color: var(--muted);
@@ -167,10 +225,30 @@ footer {
 button {
   min-height: 2.5rem;
   padding: 0.45rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
   background: var(--surface);
   cursor: pointer;
+}
+
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Header filter buttons sit on the blue hero: glassy white. */
+header button {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+header button[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--accent-deep);
+  border-color: #ffffff;
+  font-weight: 650;
 }
 
 button[aria-pressed="true"] {
@@ -185,7 +263,7 @@ button[aria-pressed="true"] {
      there is no scrollbar / arrows at the bottom to slide. */
   overflow-x: visible;
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: 0.6rem;
   background: var(--surface);
 }
 
@@ -215,15 +293,28 @@ ul {
 }
 
 th {
-  background: var(--surface-muted);
+  /* Deep blue table header, white text in light mode,
+     pale blue text in dark mode. */
+  background: var(--accent-deep);
+  color: #ffffff;
   font-size: 0.9rem;
   font-weight: 650;
+}
+
+:root:has(#theme-toggle:checked) th {
+  background: #12294d;
+  color: var(--blue-200);
 }
 
 th.active-col,
 td.active-col {
   background: var(--surface-muted);
-  outline: 1px solid var(--border);
+  outline: 1px solid var(--border-strong);
+}
+
+/* Zebra rows, very soft blue, so long token lists stay readable. */
+tbody tr:nth-child(even) {
+  background: var(--surface-soft);
 }
 
 /* Tokens / names start at the left edge of the table: the first
@@ -236,16 +327,23 @@ td:first-child {
 
 .token-btn {
   min-height: 2rem;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  padding: 0.3rem 0.2rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent-deep);
   font-weight: 650;
   cursor: pointer;
   /* Token names wrap to a second line instead of stretching the table. */
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-word;
+  text-align: left;
+}
+
+:root:has(#theme-toggle:checked) .token-btn {
+  background: transparent;
+  color: var(--blue-200);
 }
 
 .sort-btn {
@@ -254,6 +352,7 @@ td:first-child {
   border: 0;
   border-radius: 0.3rem;
   background: transparent;
+  color: inherit;
   font-size: 0.9rem;
   font-weight: 650;
   white-space: normal;
@@ -263,25 +362,25 @@ td:first-child {
 
 .sort-btn:hover,
 .sort-btn:focus-visible {
-  background: var(--surface);
-  outline: 2px solid var(--border);
+  background: rgba(255, 255, 255, 0.18);
+  outline: 2px solid var(--cyan-400);
 }
 
 .sort-arrow {
   display: inline-block;
   width: 1em;
-  color: var(--muted);
+  color: var(--blue-200);
   font-size: 0.8rem;
 }
 
 .sort-btn[data-sort-dir="asc"] .sort-arrow::after {
   content: "▲";
-  color: var(--text);
+  color: #ffffff;
 }
 
 .sort-btn[data-sort-dir="desc"] .sort-arrow::after {
   content: "▼";
-  color: var(--text);
+  color: #ffffff;
 }
 
 .sort-btn:not([data-sort-dir]) .sort-arrow::after {
@@ -290,8 +389,10 @@ td:first-child {
 
 .token-btn:hover,
 .token-btn:focus-visible {
-  background: var(--active-bg);
-  color: var(--active-text);
+  background: transparent;
+  color: var(--accent);
+  border: none;
+  text-decoration: underline;
 }
 
 /* Every cell has all four borders (see th, td above); the last row
@@ -401,9 +502,19 @@ td:first-child {
     background: var(--surface-muted);
   }
 
+  header button:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
   button[aria-pressed="true"]:hover,
   .token-btn:hover {
-    background: var(--active-bg);
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  header button[aria-pressed="true"]:hover {
+    background: #ffffff;
+    color: var(--accent-deep);
   }
 
   tbody tr:hover {
@@ -424,20 +535,26 @@ td:first-child {
   border-radius: 50%;
   object-fit: cover;
   flex: none;
+  outline: 1px solid var(--border-strong);
 }
 
 .token-initial {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--surface-muted);
-  color: var(--muted);
+  background: var(--blue-100);
+  color: var(--accent-deep);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.75rem;
   font-weight: 700;
   flex: none;
+}
+
+:root:has(#theme-toggle:checked) .token-initial {
+  background: #1e3a5f;
+  color: var(--blue-200);
 }
 
 .pagination-controls {
@@ -451,7 +568,7 @@ td:first-child {
 .pagination-controls select {
   min-height: 2rem;
   padding: 0.25rem 0.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 0.4rem;
   background: var(--surface);
   color: inherit;
@@ -474,13 +591,45 @@ td:first-child {
   display: block;
 }
 
-/* LIVE indicator: green dot next to the "LIVE, updates every 60 seconds" note. */
+/* Token Detail: CA and links stand out in blue. */
+#detail-ca {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.6rem;
+}
+
+#detail-links a {
+  margin-inline: 0.4rem;
+}
+
+/* Daily Recap list: blue bullets, copy button in deep blue. */
+#daily-recap ul {
+  text-align: left;
+}
+
+#copy-recap,
+#copy-ca {
+  background: var(--accent-deep);
+  color: #ffffff;
+  border-color: var(--accent-deep);
+}
+
+#copy-recap:hover,
+#copy-ca:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* LIVE indicator: cyan dot next to the "LIVE, updates every 60 seconds" note. */
 .live-dot {
   display: inline-block;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #176b3a;
+  background: var(--cyan-400);
   margin-right: 0.3rem;
   animation: live-pulse 2s ease-in-out infinite;
 }
@@ -492,19 +641,9 @@ td:first-child {
 
 /* Changed cells after a live refresh: brief green/red flash, ~1.5s. */
 .flash-up {
-  background: rgba(23, 107, 58, 0.25);
+  background: rgba(21, 128, 61, 0.25);
 }
 
 .flash-down {
-  background: rgba(165, 43, 43, 0.25);
-}
-
-/* Token Detail contract address: full CA must wrap, never overflow. */
-#detail-ca {
-  overflow-wrap: anywhere;
-  word-break: break-all;
-}
-
-#detail-links a {
-  margin-inline: 0.4rem;
+  background: rgba(180, 35, 24, 0.25);
 }
