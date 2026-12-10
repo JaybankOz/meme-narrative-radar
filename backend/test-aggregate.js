@@ -240,6 +240,30 @@ check("Outlier dollar_24h is finite and capped (under $100,000)", Number.isFinit
 const singlePools = [
   pool({ tokenAddress: "frug1", poolAddress: "addrFrug", tokenName: "Froggy Frug", tokenSymbol: "FRUG", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 0, change6h: 0, change24h: 0, createdAt: new Date(now - h).toISOString() }),
 ];
+// Losers must be strictly negative: a token at exactly 0.0% in 1h
+// is NOT a loser, it is just the least gainer. Live case: LetsBonk
+// biggest loser showed "Top losing token: Qoomer +0.0% (1h)" even
+// though Qoomer was flat. Qoomer-style cohort: all 1h changes are
+// 0% or positive, but 24h changes are negative, so the launchpad
+// still loses dollars in 24h and is the biggest loser.
+const flatLoserPools = [
+  pool({ tokenAddress: "qoomer1", poolAddress: "addrQoomer", tokenName: "Qoomer Dog", tokenSymbol: "QOOMER", dexId: "letsbonk-fun", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 0, change6h: 0, change24h: -20, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "flat2", poolAddress: "addrFlat2", tokenName: "Flat Dog", tokenSymbol: "FLAT", dexId: "letsbonk-fun", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 5, change6h: 0, change24h: -10, createdAt: new Date(now - h).toISOString() }),
+];
+const flatLoserLeague = buildLaunchpadLeague(flatLoserPools, now);
+const flatBonk = flatLoserLeague.rows.find((r) => r.id === "letsbonk-fun");
+check("Qoomer +0.0% is not a top loser: top_losers is empty", flatBonk.top_losers.length === 0);
+check("Qoomer +0.0% is not a top loser: top_loser is an em dash", flatBonk.top_loser === "\u2014");
+check("Qoomer cohort still loses dollars in 24h, so it is the biggest loser launchpad", flatLoserLeague.biggestLoser?.id === "letsbonk-fun" && flatLoserLeague.biggestLoser.fdv_change_24h < 0);
+check("Biggest loser with no negative token has top_loser em dash, not Qoomer", flatLoserLeague.biggestLoser.top_loser === "\u2014");
+// A real loser: a -20% token in 1h must be the top loser.
+const realLoserPools = [
+  pool({ tokenAddress: "real1", poolAddress: "addrReal1", tokenName: "Real Dog", tokenSymbol: "REAL", fdvUsd: 10_000, reserveUsd: 5_000, change1h: -20, change6h: -20, change24h: -20, createdAt: new Date(now - h).toISOString() }),
+  pool({ tokenAddress: "real2", poolAddress: "addrReal2", tokenName: "Gain Dog", tokenSymbol: "GAIN", fdvUsd: 10_000, reserveUsd: 5_000, change1h: 10, change6h: 10, change24h: 10, createdAt: new Date(now - h).toISOString() }),
+];
+const realDog = buildNarrativeBoard(realLoserPools).find((n) => n.name === "Dog");
+check("Real -20% token is the top loser", realDog.top_loser.startsWith("REAL") && realDog.top_loser.includes("-20.0%") && realDog.top_losers.length === 1);
+
 const frug = buildNarrativeBoard(singlePools).find((n) => n.name === "Frog");
 check("Single-token Frog at 0.0%: top gainer is none, not FRUG", frug.top_gainer === "none" && frug.top_gainers.length === 0);
 check("Single-token Frog top loser is an em dash, not FRUG again", frug.top_loser === "\u2014" && frug.top_losers.length === 0);

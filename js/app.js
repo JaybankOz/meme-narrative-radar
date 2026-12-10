@@ -147,7 +147,7 @@
     });
     const line = $("#biggest-loser-line");
     if (line) {
-      line.textContent = loser && loser.top_loser && loser.top_loser !== "none"
+      line.textContent = loser && loser.top_loser && loser.top_loser !== "none" && loser.top_loser !== "—"
         ? `Biggest loser launchpad in dollars today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}. Top losing token from that launchpad: ${loser.top_loser}.`
         : loser
           ? `Biggest loser launchpad in dollars today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}.`

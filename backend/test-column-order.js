@@ -193,8 +193,9 @@ check("Launchpad biggest-loser line under the table is kept",
   sectionHtml("launchpad-league").includes('id="biggest-loser-line"'));
 check("Rug Board heading paragraphs are gone",
   !indexHtml.includes("ranked by how much was pulled") && !indexHtml.includes("Rule: price down more than 90%"));
-check("Rug Board after-table reserve note is kept",
-  sectionHtml("rug-board").includes("A token with no liquidity left"));
+check("Rug Board reserve note is an HTML comment, not a visible paragraph",
+  !sectionHtml("rug-board").includes("<p>A token with no liquidity left") &&
+  indexHtml.includes("<!-- Rug Board note: a token with no liquidity left"));
 check("Daily Recap generic paragraph is gone",
   !indexHtml.includes("One snapshot for today"));
 check("Daily Recap still has 5 lines, each with a label and a value span",

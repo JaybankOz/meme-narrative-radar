@@ -229,8 +229,15 @@ const selectTop3 = (pools) => {
   // negative token, and a narrative with no positive token ends up
   // with gainers [] (top_gainer "none" via topFields).
   gainers = gainers.filter((p) => p.change1h > 0);
+  // Losers must be strictly negative, same as gainers are strictly
+  // positive. A token at exactly 0.0% in 1h is not a loser: it is
+  // just the least gainer, so it must never be shown as the top
+  // losing token (Qoomer +0.0% was shown as the LetsBonk loser).
+  // A cohort with no negative token ends up with losers []
+  // (top_loser "—" via topFields), never backfilled with a 0% token.
+  const filteredLosers = sortedLosers.filter((p) => p.change1h < 0);
   const symbolCounts = {};
-  for (const p of [...gainers, ...sortedLosers]) {
+  for (const p of [...gainers, ...filteredLosers]) {
     const k = symbolKey(p);
     symbolCounts[k] = (symbolCounts[k] ?? 0) + 1;
   }
@@ -245,7 +252,7 @@ const selectTop3 = (pools) => {
   };
   return {
     gainers: gainers.map(toInfo),
-    losers: sortedLosers.map(toInfo),
+    losers: filteredLosers.map(toInfo),
   };
 };
 
