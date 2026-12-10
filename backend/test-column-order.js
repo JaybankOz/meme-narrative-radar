@@ -139,7 +139,7 @@ const bondCappedHtml = render.bonding({ bonding: [{ ...bondRow, bonding_progress
 check("Bonding progress over 99% renders as 99.0% to graduation, never over 100%",
   bondCappedHtml.includes("99.0% to graduation") && !bondCappedHtml.includes("223.49%"));
 check("Bonding progress cell does not wrap (bonding-progress class)",
-  bondCappedHtml.includes('class="bonding-progress"'));
+  bondCappedHtml.includes("bonding-progress"));
 
 // Alignment / readability, all tables (CSS check, no browser):
 // th and td vertically centred with the same line-height, sort
@@ -180,11 +180,19 @@ check("Last updated, LIVE note and data-status are in the footer, not the header
   !indexHtml.split("</header>")[0].includes('id="last-updated"') && !indexHtml.split("</header>")[0].includes('id="live-note"'));
 check("Narrative heading is Top Narratives, not Narrative Board",
   indexHtml.includes("<h2>Top Narratives</h2>") && !indexHtml.includes("Narrative Board"));
-check("Narrative note is short, centered, and under the table",
-  afterTable("narrative-board").includes('<p class="section-note">The hottest meme tokens on Solana</p>') &&
-  !sectionHtml("narrative-board").split("</table>")[0].includes("section-note"));
-check("Bonding note is shortened and under the table",
-  afterTable("bonding-radar").includes('<p class="section-note">Memecoins still on the bonding curve are going up fast</p>'));
+// Captions moved above the table (2026-12-10 review fix): a section
+// description belongs above its table, not underneath it.
+check("Narrative note is short, centered, and above the table",
+  sectionHtml("narrative-board").split("<table>")[0].includes('<p class="section-note">The hottest meme tokens on Solana</p>') &&
+  !afterTable("narrative-board").includes("The hottest meme tokens on Solana"));
+check("Narrative Other note is under the table, honest about keyword tagging",
+  afterTable("narrative-board").includes("Narratives are tagged by keyword") &&
+  afterTable("narrative-board").includes("most tokens read Other"));
+check("Bonding note is shortened and above the table",
+  sectionHtml("bonding-radar").split("<table>")[0].includes('<p class="section-note">Memecoins still on the bonding curve are going up fast</p>'));
+check("Bonding header label is Progress, not the wrapping Bonding progress",
+  indexHtml.includes('aria-label="Sort by Bonding progress">Progress <span') &&
+  !indexHtml.includes(">Bonding progress <span"));
 check("Bonding pagination is under the table, with the note",
   afterTable("bonding-radar").includes("pagination-controls"));
 check("Bonding long description is gone: no ranked by speed, no score, no holder line",
@@ -228,14 +236,28 @@ check("Token Detail is a centred profile card, no chart: no chart column, no cha
   !indexHtml.includes('class="detail-chip"') &&
   !indexHtml.includes('class="detail-security"') &&
   indexHtml.includes('class="detail-ca-row"') &&
+  indexHtml.includes('id="detail-close"') &&
+  indexHtml.includes('id="detail-back"') &&
+  indexHtml.includes('class="detail-extra"') &&
+  indexHtml.includes('id="detail-change"') &&
+  indexHtml.includes('id="detail-age"') &&
+  indexHtml.includes('id="detail-narrative"') &&
+  indexHtml.includes('id="detail-launchpad"') &&
+  indexHtml.includes('id="detail-volume"') &&
   /\.detail-card\s*{[^}]*max-width:\s*40rem[^}]*margin-inline:\s*auto/s.test(css) &&
   /\.detail-card #detail-token \.token-img\s*{[^}]*width:\s*48px/s.test(css) &&
   /\.detail-stat-value-price\s*{[^}]*font-size:\s*1\.3rem/s.test(css) &&
   /#token-detail\s*{[^}]*scroll-margin-top/s.test(css));
-check("Token Detail app.js fills stat tiles, not chips or security",
+// Token Detail extra rows are plain text (detail-narrative /
+// detail-age as <dd> rows in .detail-extra), not pills: the pill
+// check is that no detail-chip / detail-security exists, not that
+// the narrative / age ids never appear.
+check("Token Detail app.js fills stat tiles and plain extra rows, not chips or security",
   appJsTop.includes('detail-stat-price') && appJsTop.includes('detail-fdv') &&
   appJsTop.includes('detail-liquidity') && !appJsTop.includes('detail-security') &&
-  !appJsTop.includes('detail-narrative') && !appJsTop.includes('detail-age') &&
+  !appJsTop.includes('detail-chip') &&
+  appJsTop.includes('detail-narrative') && appJsTop.includes('detail-age') &&
+  appJsTop.includes('detail-change') && appJsTop.includes('detail-volume') &&
   !appJsTop.includes("detail-body"));
 check("No chart code anywhere: no priceChart, no candle data, no chart caption in JS/HTML/CSS",
   !renderJs.includes("priceChart") && !appJsTop.includes("priceChart") &&
@@ -263,3 +285,82 @@ check("Rug Board copy has no Suspected or not enough history wording",
 
 console.log(`Column order test: ${failures} failures.`);
 if (failures) process.exit(1);
+
+// ---- 2026-12-10 live review fixes ----
+// 2. Numeric columns right-aligned; sort arrows larger with a
+// distinct active state; row hover visible outside the media query.
+check("CSS: numeric columns are right-aligned",
+  /th\.num,\s*td\.num\s*{[^}]*text-align:\s*right/s.test(css));
+check("CSS: sort arrows are larger (1rem) with a cyan active state",
+  /\.sort-arrow\s*{[^}]*font-size:\s*1rem/s.test(css) &&
+  /\.sort-btn\[data-sort-dir\]\s*{[^}]*color:\s*var\(--cyan-400\)/s.test(css));
+check("CSS: row hover is visible outside the hover media query",
+  /tbody tr:hover\s*{[^}]*background:\s*var\(--hover-bg\)/s.test(css) &&
+  /--hover-bg:\s*#bfdbfe/s.test(css));
+check("CSS: selected token row is highlighted",
+  /tbody tr\.selected-row\s*{[^}]*background:\s*var\(--hover-bg\)/s.test(css));
+// 1. Token names never break mid-word; Bonding Token column wider.
+check("CSS: token buttons do not break mid-word",
+  /\.token-btn\s*{[^}]*white-space:\s*nowrap[^}]*word-break:\s*normal/s.test(css));
+check("CSS: Bonding Token column is wider (17%)",
+  /#bonding-radar th:nth-child\(1\)[^}]*width:\s*17%/s.test(css));
+// 4. Rug Board: 0 / positive liquidity down is neutral "0.0%",
+// never "+0.0%" in red; $0 liquidity pulled / value destroyed is "—".
+const rugZero = [{
+  token: "RUGDOG", tokenName: "Rug Dog", tokenAddress: "RugMintAddress1111111111111111111111111", poolAddress: "addr3",
+  imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.000001, fdv: 1_000, liquidity: 1_000,
+  down_1h: -40, down_6h: -80, down_24h: -96, value_destroyed: 0, liquidity_pulled: 0, liquidity_down: 0,
+  risk: "High risk", isNew: true, history: "new, not enough history", narrative: "Dog",
+}];
+const rugZeroHtml = render.rugs({ rugs: rugZero }, "24h", "all", { key: "down", dir: "asc" });
+check("Rug liquidity down 0 shows neutral 0.0%, never +0.0% in red",
+  rugZeroHtml.includes('<td class="num neutral">0.0%</td>') && !rugZeroHtml.includes("+0.0%"));
+check("Rug $0 liquidity pulled and $0 value destroyed show —, not $0.00",
+  (rugZeroHtml.match(/>—</g) ?? []).length >= 2 && !rugZeroHtml.includes("$0.00"));
+// 4. Missing liquidity is "—", a real 0 stays $0.00.
+const narrMissingLiq = render.narratives({ narratives_tokens: [
+  { token: "NOLIQ", tokenName: "No Liq", tokenAddress: "NoLiqMintAddress11111111111111111111111", poolAddress: "addrN", imageUrl: "", narrative: "Dog", change1h: 50, price: 0.001, fdv: 10_000, liquidity: 0, liquidityKnown: false, age: "5m" },
+  { token: "ZEROLIQ", tokenName: "Zero Liq", tokenAddress: "ZeroLiqMint11111111111111111111111111", poolAddress: "addrZ", imageUrl: "", narrative: "Dog", change1h: 40, price: 0.001, fdv: 10_000, liquidity: 0, liquidityKnown: true, age: "5m" },
+] }, "24h", { key: "change1h", dir: "desc" }, "all");
+check("Missing liquidity renders —, real $0 liquidity renders $0.00",
+  narrMissingLiq.includes(">—<") && narrMissingLiq.includes("$0.00"));
+// 5. Capped +10,000% shows ">10,000%", never exactly +10000.0%.
+const bondCapped = render.bonding({ bonding: [{ ...bondRow, token: "TIT", tokenAddress: "TitMintAddress1111111111111111111111111", change_1h: 10_000, unreliable1h: true }] }, "24h", "all", { key: "change_1h", dir: "desc" }, { page: 1, pageSize: 10 });
+check("Bonding capped 1h change shows >10,000%, never +10000.0%",
+  bondCapped.includes(">10,000%") && !bondCapped.includes("+10000.0%"));
+// 6. Duplicate symbols get a short-CA suffix, different addresses stay separate.
+const dupHtml = render.narratives({ narratives_tokens: [
+  { token: "THREE", tokenName: "Three A", tokenAddress: "8miexXdAAzdxeeDRfk8otH4pX6MPoEtm5iBWcgF5bonk", poolAddress: "addrA", imageUrl: "", narrative: "Other", change1h: 90, price: 0.001, fdv: 10_000, liquidity: 1_000, age: "5m" },
+  { token: "THREE", tokenName: "Three B", tokenAddress: "AbCdEfGhIjKlMnOpQrStUvWxYz1234567890abcd", poolAddress: "addrB", imageUrl: "", narrative: "Other", change1h: 80, price: 0.001, fdv: 10_000, liquidity: 1_000, age: "5m" },
+] }, "24h", { key: "change1h", dir: "desc" }, "all");
+check("Duplicate THREE tokens get short-CA suffixes and stay separate rows",
+  dupHtml.includes("THREE · 8mie") && dupHtml.includes("THREE · AbCd") &&
+  dupHtml.includes("8miexXdAAzdxeeDRfk8otH4pX6MPoEtm5iBWcgF5bonk") && dupHtml.includes("AbCdEfGhIjKlMnOpQrStUvWxYz1234567890abcd"));
+// 7. "Other" narrative is muted.
+const otherHtml = render.narratives({ narratives_tokens: [
+  { token: "MISC", tokenName: "Misc", tokenAddress: "MiscMintAddress1111111111111111111111111", poolAddress: "addrM", imageUrl: "", narrative: "Other", change1h: 50, price: 0.001, fdv: 10_000, liquidity: 1_000, age: "5m" },
+] }, "24h", { key: "change1h", dir: "desc" }, "all");
+check("Other narrative cell is muted, Dog narrative cell is not",
+  otherHtml.includes('<td class="narrative-other">Other</td>') &&
+  !narrHtml.includes('class="narrative-other"'));
+// 8. Launchpad summary + biggest-loser summary box exist in HTML.
+check("Launchpad League has a summary line above the table and a summary-box loser line",
+  sectionHtml("launchpad-league").split("<table>")[0].includes('id="launchpad-summary"') &&
+  sectionHtml("launchpad-league").includes('class="summary-box"'));
+// 10. Daily Recap win/loss classes and (24h) labels in app.js.
+check("app.js colours recap rows win/loss and labels 24h winners",
+  appJsTop.includes('classList.toggle("recap-win"') && appJsTop.includes('classList.toggle("recap-loss"') &&
+  appJsTop.includes("(24h)") && appJsTop.includes("fmtCappedPct"));
+// 11. Footer date is en-GB "10 Dec 2026" style, not US MM/DD/YYYY.
+check("app.js formats Last updated as en-GB day month year",
+  appJsTop.includes('toLocaleDateString("en-GB"') && appJsTop.includes('month: "short"'));
+check("Footer live note says refreshes about every 60 seconds, not updates every 60 seconds",
+  indexHtml.includes("refreshes about every 60 seconds") && !indexHtml.includes("updates every 60 seconds"));
+// Format helpers: signed dollars keep the $ sign, missing is —.
+const fmt = global.window.MNR.format;
+check("fmtSignedUsd keeps the $ sign: -$9,420",
+  fmt.fmtSignedUsd(-9_420) === "-$9,420" && fmt.fmtSignedUsd(335_470_000) === "+$335.47M");
+check("fmtUsd missing is —, real 0 stays $0.00",
+  fmt.fmtUsd(null) === "—" && fmt.fmtUsd(undefined) === "—" && fmt.fmtUsd(0) === "$0.00");
+check("fmtCappedPct shows >10,000% when unreliable, real value otherwise",
+  fmt.fmtCappedPct(10_000, true) === ">10,000%" && fmt.fmtCappedPct(282.4, false) === "+282.4%");

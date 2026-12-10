@@ -31,6 +31,7 @@
   <main>
     <section id="narrative-board">
       <h2>Top Narratives</h2>
+      <p class="section-note">The hottest meme tokens on Solana</p>
       <div class="table-scroll">
         <table>
           <thead>
@@ -47,11 +48,12 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="section-note">The hottest meme tokens on Solana</p>
+      <p class="section-note">Narratives are tagged by keyword from token name and symbol, because CoinGecko onchain pools carry no categories, so most tokens read Other.</p>
     </section>
 
     <section id="bonding-radar">
       <h2>Bonding Radar</h2>
+      <p class="section-note">Memecoins still on the bonding curve are going up fast</p>
       <div class="table-scroll">
         <table>
           <thead>
@@ -63,14 +65,13 @@
               <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="liquidity" aria-label="Sort by Liquidity">Liquidity <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col" data-change-col="bonding-radar" data-timeframe="1h"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="change_1h" aria-label="Sort by 1h change">1h change <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col" class="col-volume"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="volume_24h" aria-label="Sort by Volume 24h">Volume 24h <span class="sort-arrow" aria-hidden="true"></span></button></th>
-              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="bonding_progress" aria-label="Sort by Bonding progress">Bonding progress <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="bonding_progress" aria-label="Sort by Bonding progress">Progress <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col" class="col-age"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="age" aria-label="Sort by Age">Age <span class="sort-arrow" aria-hidden="true"></span></button></th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="section-note">Memecoins still on the bonding curve are going up fast</p>
       <div class="pagination-controls" role="group" aria-label="Bonding Radar pagination">
         <label for="bonding-page-size">Show
           <select id="bonding-page-size">
@@ -87,6 +88,7 @@
 
     <section id="launchpad-league">
       <h2>Launchpad League</h2>
+      <p id="launchpad-summary" class="section-note">League summary: loading…</p>
       <div class="table-scroll">
         <table>
           <thead>
@@ -103,7 +105,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p id="biggest-loser-line">Biggest loser launchpad in dollars today: none yet.</p>
+      <p id="biggest-loser-line" class="summary-box">Biggest loser launchpad in dollars today: none yet.</p>
     </section>
 
     <section id="rug-board">
@@ -130,6 +132,10 @@
     <section id="token-detail" hidden>
       <h2>Token Detail</h2>
       <div class="detail-card">
+        <div class="detail-actions">
+          <button type="button" id="detail-close">Close</button>
+          <button type="button" id="detail-back">Back to table</button>
+        </div>
         <p id="detail-token">Token: none selected</p>
         <span class="detail-ca-label">Contract address (CA)</span>
         <div class="detail-ca-row">
@@ -137,6 +143,13 @@
           <button type="button" id="copy-ca" disabled>Copy CA</button>
         </div>
         <p id="detail-links" class="detail-links"></p>
+        <dl class="detail-extra">
+          <div><dt>1h change</dt><dd id="detail-change">—</dd></div>
+          <div><dt>Age</dt><dd id="detail-age">—</dd></div>
+          <div><dt>Narrative</dt><dd id="detail-narrative">—</dd></div>
+          <div><dt>Launchpad</dt><dd id="detail-launchpad">—</dd></div>
+          <div><dt>Volume 24h</dt><dd id="detail-volume">—</dd></div>
+        </dl>
         <div class="detail-stats">
           <div class="detail-stat">
             <span class="detail-stat-label">Price</span>
@@ -169,7 +182,7 @@
 
   <footer>
     <p id="last-updated">Last updated: not yet loaded</p>
-    <p id="live-note"><span class="live-dot" aria-hidden="true"></span> LIVE, updates every 60 seconds. Top gainers show the hottest tokens in the last hour (1h), not the 24h peak.</p>
+    <p id="live-note"><span class="live-dot" aria-hidden="true"></span> LIVE, refreshes about every 60 seconds. Top gainers show the hottest tokens in the last hour (1h), not the 24h peak.</p>
     <p id="data-status" role="status"></p>
     <p>Data: CoinGecko API. Data shown on this page is attributed to CoinGecko.</p>
     <p>Peaks use our snapshot history since first seen. Holder data is not used yet, to add later.</p>

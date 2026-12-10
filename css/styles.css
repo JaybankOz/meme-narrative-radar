@@ -46,6 +46,7 @@
   --active-text: #ffffff;
   --shadow: 0 8px 24px rgba(11, 61, 145, 0.09);
   --shadow-soft: 0 2px 10px rgba(11, 61, 145, 0.07);
+  --hover-bg: #bfdbfe;
   --content-width: 76rem;
 }
 
@@ -71,6 +72,7 @@
   --active-text: #ffffff;
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.35);
+  --hover-bg: #1e3a5f;
 }
 
 body {
@@ -359,12 +361,68 @@ tbody tr:nth-child(even) {
   background: var(--surface-soft);
 }
 
+/* Row hover, visible: a clearly darker blue than the zebra rows,
+   so hovering a token row is obvious. This rule lives outside the
+   hover media query too, so it is not lost if the media query
+   does not apply. The token name itself still only changes colour. */
+tbody tr:hover {
+  background: var(--hover-bg);
+}
+
+/* Selected token row (Token Detail open): same strong blue as hover. */
+tbody tr.selected-row {
+  background: var(--hover-bg);
+}
+
+/* Token column is wider than the rest, so a 10-letter token name
+   fits on one line at 1366px without breaking mid-word. */
+#bonding-radar th:nth-child(1),
+#bonding-radar td:nth-child(1) { width: 17%; }
+#bonding-radar th:nth-child(2),
+#bonding-radar td:nth-child(2) { width: 11%; }
+#bonding-radar th:nth-child(8),
+#bonding-radar td:nth-child(8) { width: 13%; }
+#narrative-board th:nth-child(1),
+#narrative-board td:nth-child(1),
+#launchpad-league th:nth-child(1),
+#launchpad-league td:nth-child(1),
+#rug-board th:nth-child(1),
+#rug-board td:nth-child(1) { width: 18%; }
+
 /* Tokens / names start at the left edge of the table: the first
    column (Narrative, Launchpad, Token) is left-aligned, the other
-   columns stay centred. */
+   columns stay centred. Token names never break mid-word. */
 th:first-child,
 td:first-child {
   text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* Numeric columns are right-aligned, not centred, so prices, FDVs
+   and percentages line up on their decimals and scan down a column.
+   Text columns (Token, Narrative, Launchpad, Age) stay left / centred. */
+th.num,
+td.num {
+  text-align: right;
+}
+
+th.num .sort-btn {
+  justify-content: flex-end;
+  width: 100%;
+}
+
+/* "Other" as a narrative says nothing: mute it, so real narratives
+   stand out and the keyword-only tagging stays honest. */
+.narrative-other {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Neutral number: a 0 / positive value under a "down" heading. */
+.neutral {
+  color: var(--muted);
+  font-weight: 650;
 }
 
 .token-btn {
@@ -376,10 +434,15 @@ td:first-child {
   color: var(--accent-deep);
   font-weight: 650;
   cursor: pointer;
-  /* Token names wrap to a second line instead of stretching the table. */
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  /* Token names never break mid-word ("NEURABRAI/N"): they stay on
+     one line, with an ellipsis if a very long name still overflows
+     its (now wider) column. */
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
   text-align: left;
 }
 
@@ -430,10 +493,24 @@ td:first-child {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1em;
-  color: var(--blue-200);
-  font-size: 0.8rem;
+  width: 1.1em;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1rem;
   line-height: 1;
+}
+
+/* Active sort: cyan text and a larger solid arrow, so it is clearly
+   distinguishable from the inactive ↕ arrows. */
+.sort-btn[data-sort-dir] {
+  color: var(--cyan-400);
+}
+
+.sort-btn[data-sort-dir] .sort-arrow {
+  font-size: 1.1rem;
+}
+
+.sort-btn[data-sort-dir] .sort-arrow::after {
+  color: var(--cyan-400);
 }
 
 .sort-btn[data-sort-dir="asc"] .sort-arrow::after {
@@ -610,11 +687,11 @@ td:first-child {
     color: var(--cyan-400);
   }
 
-  /* Whole-row hover paint stays: hovering anywhere on a token
-     row still paints the row. Only the token name itself and
-     the header controls lose their own background fill. */
+  /* Whole-row hover paint stays, and stays strong: hovering anywhere
+     on a token row still paints the row. Only the token name itself
+     and the header controls lose their own background fill. */
   tbody tr:hover {
-    background: var(--surface-muted);
+    background: var(--hover-bg);
   }
 }
 
@@ -624,6 +701,10 @@ td:first-child {
   align-items: center;
   gap: 0.4rem;
   line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .token-img {
@@ -692,6 +773,18 @@ td:first-child {
   font-size: 0.8rem;
 }
 
+/* Biggest loser line as a proper summary box, not a plain grey
+   footnote under the table. */
+.summary-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  font-weight: 650;
+  text-align: center;
+  color: var(--text);
+}
+
 /* Token Detail: a proper token profile card, not a plain form.
    No chart any more: the chart was scrapped because its data was
    not a live traded token statistic chart. The card holds a large
@@ -731,8 +824,51 @@ td:first-child {
   flex: none;
 }
 
-/* Narrative, Launchpad and Age as chips in a row, not plain
-   left-aligned text lines. */
+/* Token Detail actions: Close and Back to table, above the card. */
+.detail-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.detail-actions button {
+  min-height: 2rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+/* Token Detail extra rows: plain text label/value rows, not pills,
+   for the snapshot data the table row does not show (1h change,
+   Age, Narrative, Launchpad, Volume 24h). No chart. */
+.detail-extra {
+  display: grid;
+  gap: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+  text-align: left;
+}
+
+.detail-extra div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.9rem;
+}
+
+.detail-extra dt {
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.detail-extra dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 /* CA row: mono address on the left, Copy CA inline on the right,
    so the full CA stays visible on one panel and does not take
    two lines with a centred button below it. */
@@ -893,6 +1029,16 @@ td:first-child {
   font-weight: 650;
   text-align: right;
   overflow-wrap: anywhere;
+}
+
+/* Daily Recap: winner rows green, loser / rug rows red, so the
+   recap reads as a summary, not a plain list. */
+#daily-recap li.recap-win .recap-value {
+  color: var(--gain);
+}
+
+#daily-recap li.recap-loss .recap-value {
+  color: var(--loss);
 }
 
 #copy-recap,

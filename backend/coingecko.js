@@ -95,7 +95,11 @@ const normalizePool = (pool, included = new Map()) => {
     dexName: included.get(rel.dex?.data?.id ?? "")?.attributes?.name ?? rel.dex?.data?.id ?? "",
     priceUsd: num(a.base_token_price_usd),
     fdvUsd: num(a.fdv_usd),
+    // reserveKnown: CoinGecko returning reserve_in_usd null / missing
+    // is NOT a real $0.00 liquidity. The numeric reserveUsd stays 0
+    // for maths, but renderers show "—" when reserveKnown is false.
     reserveUsd: num(a.reserve_in_usd),
+    reserveKnown: a.reserve_in_usd !== null && a.reserve_in_usd !== undefined && a.reserve_in_usd !== "",
     createdAt: a.pool_created_at ?? null,
     change1h: num(changes.h1),
     change6h: num(changes.h6),

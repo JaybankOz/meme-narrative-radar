@@ -53,6 +53,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const sandbox = { window: { MNR: { format: {
   fmtPct: (n) => `${n >= 0 ? "+" : ""}${Number(n).toFixed(1)}%`,
+  fmtCappedPct: (n, unreliable) => (unreliable ? ">10,000%" : `${n >= 0 ? "+" : ""}${Number(n).toFixed(1)}%`),
   fmtSignedUsd: (n) => `${n >= 0 ? "+" : "-"}$${Math.abs(n)}`,
   fmtUsd: (n) => `$${n}`,
   fmtPrice: (n) => `$${n}`,

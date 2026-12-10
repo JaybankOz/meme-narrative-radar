@@ -7,8 +7,11 @@
   // <img> is removed and only the token name / initial shows.
   // Never a fake logo, never a broken image icon.
   const escAttr = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const tokenCell = (token, imageUrl, address) => {
-    const label = String(token ?? "");
+  // display: optional label shown in the cell, e.g. a duplicate symbol
+  // with a short-CA suffix ("THREE · 8mie"). The real token / address
+  // underneath never changes, so clicking still opens the right token.
+  const tokenCell = (token, imageUrl, address, display) => {
+    const label = String(display ?? token ?? "");
     const initial = label.charAt(0).toUpperCase() || "?";
     const media = imageUrl
       ? `<img class="token-img" src="${escAttr(imageUrl)}" alt="" loading="lazy" onerror="this.remove()">`
@@ -20,6 +23,29 @@
     const addrAttr = address ? ` data-token-address="${escAttr(address)}"` : "";
     return `<button type="button" class="token-btn" data-token="${escAttr(key)}"${addrAttr}><span class="token-cell-inner">${media}<span>${label}</span></span></button>`;
   };
+
+  // Duplicate symbols: two different mints can share one symbol
+  // (live: THREE twice, 100⁹ twice). Never merge them: when a symbol
+  // appears more than once in a table, show a short-CA suffix on
+  // each of them, e.g. "THREE · 8mie", so the rows can be told apart.
+  const dupSuffixes = (rows) => {
+    const counts = {};
+    for (const r of rows ?? []) {
+      const k = String(r.token ?? "").toLowerCase();
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    const out = new Map();
+    for (const r of rows ?? []) {
+      const k = String(r.token ?? "").toLowerCase();
+      if (counts[k] > 1 && r.tokenAddress) out.set(r.tokenAddress, ` · ${String(r.tokenAddress).slice(0, 4)}`);
+    }
+    return out;
+  };
+  const dupLabel = (r, suffixes) => `${r.token}${suffixes.get(r.tokenAddress) ?? ""}`;
+  // Liquidity: a missing value is "—", a real 0 is $0.00.
+  const fmtLiquidity = (r) => (r.liquidityKnown === false ? "—" : F.fmtUsd(r.liquidity));
+  // Capped 1h change, with a fallback if format.js is stale.
+  const fmtChange = (n, unreliable) => (typeof F.fmtCappedPct === "function" ? F.fmtCappedPct(n, unreliable) : F.fmtPct(n));
 
   // Pagination helper, reusable for any board. Returns the page slice
   // plus total / pages / clamped page, so the UI can show "Page X of Y".
@@ -85,13 +111,14 @@
       if (k === "age") return parseAge(r.age);
       return r[k];
     });
+    const suffixes = dupSuffixes(rows);
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td><td>${r.narrative}</td>` +
-          `<td data-flash-key="narr:${r.tokenAddress}:change1h" class="${F.pctClass(r.change1h)}">${F.fmtPct(r.change1h)}</td>` +
-          `<td data-flash-key="narr:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
-          `<td data-flash-key="narr:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
-          `<td data-flash-key="narr:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixes))}</td><td${r.narrative === "Other" ? ' class="narrative-other"' : ""}>${r.narrative}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:change1h" class="num ${F.pctClass(r.change1h)}">${fmtChange(r.change1h, r.unreliable1h)}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:price" class="num">${F.fmtPrice(r.price)}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:fdv" class="num">${F.fmtUsd(r.fdv)}</td>` +
+          `<td data-flash-key="narr:${r.tokenAddress}:liquidity" class="num">${fmtLiquidity(r)}</td>` +
           `<td>${r.age ?? "unknown"}</td></tr>`
       )
       .join("");
@@ -103,19 +130,21 @@
     // add no information, they only take width and make the table
     // wrap. Columns: Token | Launchpad | Price | FDV | Liquidity |
     // 1h change | Volume 24h | Bonding progress | Age (9 columns).
+    const allRows = bondingRows(data, timeframe, launchpad, sort);
+    const suffixes = dupSuffixes(allRows);
     const rows = pagination
-      ? paginateRows(bondingRows(data, timeframe, launchpad, sort), pagination.page, pagination.pageSize).pageRows
-      : bondingRows(data, timeframe, launchpad, sort);
+      ? paginateRows(allRows, pagination.page, pagination.pageSize).pageRows
+      : allRows;
     if (!rows.length) return `<tr><td colspan="9">No tokens for this launchpad yet.</td></tr>`;
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixes))}</td>` +
           `<td>${r.launchpad_label}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:change_1h" class="${F.pctClass(r.change_1h)}${timeframe === "1h" ? " active-col" : ""}">${F.fmtPct(r.change_1h)}</td>` +
-          `<td data-flash-key="bond:${r.tokenAddress}:volume_24h" class="col-volume">${F.fmtUsd(r.volume_24h)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:price" class="num">${F.fmtPrice(r.price)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:fdv" class="num">${F.fmtUsd(r.fdv)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:liquidity" class="num">${fmtLiquidity(r)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:change_1h" class="num ${F.pctClass(r.change_1h)}${timeframe === "1h" ? " active-col" : ""}">${fmtChange(r.change_1h, r.unreliable1h)}</td>` +
+          `<td data-flash-key="bond:${r.tokenAddress}:volume_24h" class="col-volume num">${F.fmtUsd(r.volume_24h)}</td>` +
           // Bonding progress is capped at 99% in the backend
           // (min(99, fdv / 100000 * 100)), and clamped again here,
           // so the cell can never show over 100% even if a snapshot
@@ -123,7 +152,7 @@
           // one line (see .bonding-progress in styles.css), so a
           // narrow column cannot wrap it into a misread like
           // "223.49% to graduation".
-          `<td class="bonding-progress">${Math.min(99, Math.max(0, Number(r.bonding_progress) || 0)).toFixed(1)}% to graduation</td>` +
+          `<td class="bonding-progress num">${Math.min(99, Math.max(0, Number(r.bonding_progress) || 0)).toFixed(1)}% to graduation</td>` +
           `<td class="col-age">${r.age}</td></tr>`
       )
       .join("");
@@ -150,13 +179,14 @@
       if (k === "age") return parseAge(r.age);
       return r[k];
     });
+    const suffixes = dupSuffixes(rows);
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td><td>${r.launchpad_label}</td>` +
-          `<td data-flash-key="lp:${r.tokenAddress}:change1h" class="${F.pctClass(r.change1h)}">${F.fmtPct(r.change1h)}</td>` +
-          `<td data-flash-key="lp:${r.tokenAddress}:price">${F.fmtPrice(r.price)}</td>` +
-          `<td data-flash-key="lp:${r.tokenAddress}:fdv">${F.fmtUsd(r.fdv)}</td>` +
-          `<td data-flash-key="lp:${r.tokenAddress}:liquidity">${F.fmtUsd(r.liquidity)}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixes))}</td><td>${r.launchpad_label}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:change1h" class="num ${F.pctClass(r.change1h)}">${fmtChange(r.change1h, r.unreliable1h)}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:price" class="num">${F.fmtPrice(r.price)}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:fdv" class="num">${F.fmtUsd(r.fdv)}</td>` +
+          `<td data-flash-key="lp:${r.tokenAddress}:liquidity" class="num">${fmtLiquidity(r)}</td>` +
           `<td>${r.age ?? "unknown"}</td></tr>`
       )
       .join("");
@@ -172,16 +202,29 @@
       return r[k];
     });
     if (!rows.length) return `<tr><td colspan="7">No rugs for this launchpad yet.</td></tr>`;
+    const suffixes = dupSuffixes(rows);
     return rows
-      .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress)}</td>` +
+      .map((r) => {
+        // Liquidity down is a "down" heading: a 0 or positive value is
+        // not a drop, so show plain "0.0%" in neutral colour, never
+        // "+0.0%" in red. Only a real negative drop is red.
+        const down = Number(r.liquidity_down) || 0;
+        const downCell = down < 0
+          ? `<td class="num loss">${F.fmtPct(down)}</td>`
+          : `<td class="num neutral">0.0%</td>`;
+        // Liquidity pulled of $0.00 is not a rug with nothing pulled:
+        // it means no peak was seen yet, so show "—", not $0.00.
+        // Same for value destroyed of $0.
+        const pulled = (r.liquidityKnown === false || !(r.liquidity_pulled > 0)) ? "—" : F.fmtUsd(r.liquidity_pulled);
+        const destroyed = r.value_destroyed > 0 ? F.fmtUsd(r.value_destroyed) : "—";
+        return `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixes))}</td>` +
           `<td>${r.launchpad_label}</td>` +
-          `<td class="loss">${F.fmtPct(r[key])}</td>` +
-          `<td data-flash-key="rug:${r.tokenAddress}:value_destroyed">${F.fmtUsd(r.value_destroyed)}</td>` +
-          `<td data-flash-key="rug:${r.tokenAddress}:liquidity_pulled">${F.fmtUsd(r.liquidity_pulled)}</td>` +
-          `<td class="loss">${F.fmtPct(r.liquidity_down)}</td>` +
-          `<td class="high-risk">${r.risk}</td></tr>`
-      )
+          `<td class="num loss">${F.fmtPct(r[key])}</td>` +
+          `<td data-flash-key="rug:${r.tokenAddress}:value_destroyed" class="num">${destroyed}</td>` +
+          `<td data-flash-key="rug:${r.tokenAddress}:liquidity_pulled" class="num">${pulled}</td>` +
+          downCell +
+          `<td class="high-risk">${r.risk}</td></tr>`;
+      })
       .join("");
   };
 

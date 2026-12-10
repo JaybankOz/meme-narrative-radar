@@ -52,6 +52,21 @@
 
   let data = emptySnapshot();
   let currentCa = "";
+  // Token Detail selection: the CA of the token whose detail is open,
+  // so renderAll can re-highlight its row after each 60s refresh.
+  let selectedTokenAddress = "";
+  const markSelectedRow = () => {
+    $$("tbody tr.selected-row").forEach((tr) => tr.classList.remove("selected-row"));
+    if (!selectedTokenAddress) return;
+    const btn = document.querySelector(`button.token-btn[data-token-address="${CSS.escape(selectedTokenAddress)}"]`);
+    btn?.closest("tr")?.classList.add("selected-row");
+  };
+  const closeTokenDetail = () => {
+    selectedTokenAddress = "";
+    const detail = $("#token-detail");
+    if (detail) detail.hidden = true;
+    markSelectedRow();
+  };
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -72,10 +87,22 @@
       lastUpdatedAt = new Date(when).getTime();
       const d = new Date(when);
       const ago = Math.max(0, Math.round((Date.now() - lastUpdatedAt) / 1000));
-      el.textContent = `Last updated: ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} (${snapshot.source ?? "error"}, ${ago}s ago)`;
+      // Clear date format, not US MM/DD/YYYY: "10 Dec 2026, 11:11:56 AM".
+      const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      const time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      el.textContent = `Last updated: ${date}, ${time} (${snapshot.source ?? "error"}, ${ago}s ago)`;
     }
     const status = $("#data-status");
-    if (status) status.textContent = snapshot.error ?? "";
+    // The "Xs ago" counter is honest: a refresh takes seconds to build
+    // (19 CoinGecko calls) and pauses while the tab is hidden, so the
+    // counter can legitimately pass 60s. Past 120s it is overdue, so
+    // say so instead of letting "live" and a stale time sit together.
+    if (status) {
+      const ago = lastUpdatedAt ? Math.max(0, Math.round((Date.now() - lastUpdatedAt) / 1000)) : 0;
+      status.textContent = ago > 120
+        ? "Live update overdue, retrying, showing last good data."
+        : snapshot.error ?? "";
+    }
   };
   const tickAgo = () => { if (lastUpdatedSnapshot) updateLastUpdated(lastUpdatedSnapshot); };
 
@@ -124,11 +151,14 @@
     const loser = data.biggestLoser ?? null;
     const fastest = [...(data.bonding ?? [])].sort((a, b) => b.change_1h - a.change_1h)[0] ?? null;
     const rug = data.rugs?.[0] ?? null;
+    // Winning narrative / launchpad are 24h grouped changes, while the
+    // boards show 1h top gainers, so label them "(24h)": Frog +1013.8%
+    // over 24h does not contradict a Frog token at +16.2% in 1h.
     const items = [
-      narrative ? `Winning narrative today: ${narrative.name}, ${fmt.fmtPct(narrative.change_24h)}` : "Winning narrative today: none yet",
-      launchpad ? `Winning launchpad today: ${launchpad.label}, ${fmt.fmtPct(launchpad.change_24h)}, ${fmt.fmtSignedUsd(launchpad.fdv_change_24h)}` : "Winning launchpad today: none yet",
+      narrative ? `Winning narrative today: ${narrative.name}, ${fmt.fmtPct(narrative.change_24h)} (24h)` : "Winning narrative today: none yet",
+      launchpad ? `Winning launchpad today: ${launchpad.label}, ${fmt.fmtPct(launchpad.change_24h)} (24h), ${fmt.fmtSignedUsd(launchpad.fdv_change_24h)}` : "Winning launchpad today: none yet",
       loser ? `Biggest loser launchpad today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}` : "Biggest loser launchpad today: none yet",
-      fastest ? `Fastest bonding token today: ${fastest.token}, ${fmt.fmtPct(fastest.change_1h)} in 1 hour` : "Fastest bonding token today: none yet",
+      fastest ? `Fastest bonding token today: ${fastest.token}, ${fmt.fmtCappedPct(fastest.change_1h, fastest.unreliable1h)} in 1 hour` : "Fastest bonding token today: none yet",
       rug ? `Biggest suspected rug today: ${rug.token}, ${fmt.fmtUsd(rug.value_destroyed)} value destroyed` : "Biggest suspected rug today: none yet",
     ];
     const list = $("#recap-list");
@@ -138,6 +168,12 @@
     // reads li.textContent.
     if (list) [...list.querySelectorAll("li")].forEach((li, i) => {
       if (!items[i]) return;
+      // Winner rows green, loser / rug rows red, so the recap reads
+      // as a summary, not a plain list. Lines: 0 narrative win,
+      // 1 launchpad win, 2 biggest loser, 3 fastest bonding win,
+      // 4 biggest rug.
+      li.classList.toggle("recap-win", i === 0 || i === 1 || i === 3);
+      li.classList.toggle("recap-loss", i === 2 || i === 4);
       const split = items[i].indexOf(": ");
       const label = li.querySelector(".recap-label");
       const value = li.querySelector(".recap-value");
@@ -156,6 +192,16 @@
   };
 
   const renderAll = () => {
+    // League summary above the Launchpad League table, so it reads as
+    // a league, not just a repeat of the Top Narratives list: per
+    // launchpad token counts from the live snapshot.
+    const summary = $("#launchpad-summary");
+    if (summary) {
+      const rows = data.launchpads ?? [];
+      summary.textContent = rows.length
+        ? `League summary: ${rows.map((r) => `${r.label}: ${r.tokens_total ?? 0} tokens`).join(" · ")}`
+        : "League summary: no data yet";
+    }
     $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"], state.launchpad);
     // Bonding pagination: clamp to the filtered total, so a filter or
     // sort that shrinks the list never leaves an empty page.
@@ -177,6 +223,9 @@
     if (next) next.disabled = state.bondingPage >= bondingPages;
     $("#launchpad-league tbody").innerHTML = window.MNR.render.launchpads(data, state.timeframes["launchpad-league"], state.sorts["launchpad-league"], state.launchpad);
     $("#rug-board tbody").innerHTML = window.MNR.render.rugs(data, state.timeframes["rug-board"], state.launchpad, state.sorts["rug-board"]);
+    // Re-highlight the selected token row after re-rendering, so the
+    // highlight survives the 60s refresh.
+    markSelectedRow();
     markActiveTimeColumns();
     markSortArrows();
     updateRecap();
@@ -231,6 +280,21 @@
       if (currentCa) links.push(`<a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noopener">CoinGecko</a>`);
       linksEl.innerHTML = links.join("");
     }
+    // Extra detail rows, plain text, not pills: data already in the
+    // snapshot that the table row does not show (1h change, Age,
+    // Narrative, Launchpad, Volume 24h). No chart.
+    const fmt = window.MNR.format;
+    const changeEl = $("#detail-change");
+    if (changeEl) {
+      const ch = row.change1h ?? row.change_1h ?? null;
+      changeEl.textContent = ch === null || ch === undefined ? "—" : fmt.fmtCappedPct(ch, row.unreliable1h);
+      changeEl.className = ch === null ? "" : fmt.pctClass(ch);
+    }
+    const setText = (id, v) => { const el = $(id); if (el) el.textContent = v ?? "—"; };
+    setText("#detail-age", row.age);
+    setText("#detail-narrative", row.narrative);
+    setText("#detail-launchpad", row.launchpad_label ?? row.launchpad);
+    setText("#detail-volume", row.volume_24h === undefined || row.volume_24h === null ? "—" : fmt.fmtUsd(row.volume_24h));
     // Stat tiles, not a plain table: price is the headline stat,
     // larger than the FDV and Liquidity values.
     $("#detail-stat-price").textContent = window.MNR.format.fmtPrice(row.price);
@@ -307,8 +371,9 @@
     return rows[0] ?? null;
   };
 
-  const openTokenDetail = async (name) => {
+  const openTokenDetail = async (name, tokenBtn) => {
     const needle = String(name).toUpperCase();
+    selectedTokenAddress = tokenBtn?.dataset?.tokenAddress ?? String(name).toUpperCase();
     const t = [...(data.bonding ?? []), ...(data.rugs ?? [])].find((x) => String(x.token).toUpperCase() === needle
       || String(x.tokenAddress ?? "").toUpperCase() === needle
       || String(x.poolAddress ?? "").toUpperCase() === needle)
@@ -316,11 +381,14 @@
     const detail = $("#token-detail");
     detail.hidden = false;
     detail.scrollIntoView({ behavior: "smooth", block: "start" });
+    markSelectedRow();
     // Snapshot rows already carry the live numbers (the snapshot
     // refreshes every 60 seconds), so show them at once. No chart:
     // Token Detail has no chart any more, so no extra fetch is needed.
     if (t) {
+      selectedTokenAddress = t.tokenAddress ?? selectedTokenAddress;
       fillDetail(t, name);
+      markSelectedRow();
       return;
     }
     // Token not in the snapshot: ask the API by address (or symbol,
@@ -340,9 +408,15 @@
       $("#detail-stat-price").textContent = "—";
       $("#detail-fdv").textContent = "—";
       $("#detail-liquidity").textContent = "—";
+      for (const id of ["#detail-change", "#detail-age", "#detail-narrative", "#detail-launchpad", "#detail-volume"]) {
+        const el = $(id);
+        if (el) el.textContent = "—";
+      }
       return;
     }
+    selectedTokenAddress = live.tokenAddress ?? selectedTokenAddress;
     fillDetail(live, name);
+    markSelectedRow();
   };
 
   const NUMERIC_SORTS = new Set([
@@ -392,9 +466,22 @@
       return;
     }
 
+    const closeBtn = e.target.closest("#detail-close");
+    if (closeBtn) {
+      closeTokenDetail();
+      return;
+    }
+
+    const backBtn = e.target.closest("#detail-back");
+    if (backBtn) {
+      closeTokenDetail();
+      document.querySelector("#narrative-board")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+
     const tokenBtn = e.target.closest("button.token-btn");
     if (tokenBtn) {
-      openTokenDetail(tokenBtn.dataset.tokenAddress || tokenBtn.dataset.token);
+      openTokenDetail(tokenBtn.dataset.tokenAddress || tokenBtn.dataset.token, tokenBtn);
       return;
     }
 

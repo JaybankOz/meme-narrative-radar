@@ -241,6 +241,7 @@ const getLiveTokenDetail = async (address) => {
     price: token.priceUsd,
     fdv: token.fdvUsd,
     liquidity: topPool?.reserveUsd ?? 0,
+    volume_24h: token.volume24h ?? topPool?.volume24h ?? 0,
     narrative: "Other",
     launchpad: topPool?.dexId ?? "other",
     launchpad_label: topPool?.dexName ?? "Other",

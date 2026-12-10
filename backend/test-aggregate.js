@@ -445,3 +445,19 @@ check("Flat Launchpad League per launchpad: letsbonk-fun empty, its only token i
 
 console.log(`Stage 7 test: ${failures} failures.`);
 if (failures) process.exit(1);
+
+// 2026-12-10 review fixes: capped 1h and missing liquidity flags
+// travel from the pool through the boards, so the frontend can show
+// ">10,000%" and "—" instead of a fake precise figure / fake $0.00.
+const cappedPool = pool({ tokenAddress: "cap1h11111111111111111111111111111111", tokenName: "Cap One", tokenSymbol: "CAP1H", fdvUsd: 50_000, reserveUsd: 1_000, change1h: 4_196_841, change6h: 10, change24h: 10 });
+const cappedBonding = buildBondingRadar([cappedPool], now);
+check("Bonding row carries unreliable1h for a +4,196,841% 1h move",
+  cappedBonding[0]?.unreliable1h === true && cappedBonding[0]?.change_1h === 10_000);
+const noReservePool = pool({ tokenAddress: "nores11111111111111111111111111111111", tokenName: "No Reserve", tokenSymbol: "NORES", fdvUsd: 50_000, reserveUsd: 0, reserveKnown: false, change1h: 50, change6h: 10, change24h: 10 });
+const noReserveTokens = buildNarrativeTokens([noReservePool], 20, now);
+check("Narrative token carries liquidityKnown false when reserve was missing",
+  noReserveTokens[0]?.liquidityKnown === false);
+const realZeroPool = pool({ tokenAddress: "real011111111111111111111111111111111", tokenName: "Real Zero", tokenSymbol: "REAL0", fdvUsd: 50_000, reserveUsd: 0, reserveKnown: true, change1h: 50, change6h: 10, change24h: 10 });
+const realZeroTokens = buildNarrativeTokens([realZeroPool], 20, now);
+check("Narrative token carries liquidityKnown true when reserve was a real 0",
+  realZeroTokens[0]?.liquidityKnown === true);
