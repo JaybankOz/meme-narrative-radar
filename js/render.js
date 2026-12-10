@@ -74,6 +74,45 @@
 
   const bondingTotal = (data, launchpad) => (data.bonding ?? []).filter((r) => launchpad === "all" || r.launchpad === launchpad).length;
 
+  // Page-wide duplicate symbols: the per-table dupSuffixes below
+  // only catches a symbol that repeats inside one table, but a
+  // symbol can appear once in Top Narratives, once in Bonding Radar
+  // and once in Rug Board (live: MOOTS) and still be indistinguishable
+  // in three of the four tables. Count distinct contract addresses
+  // per symbol (case-insensitive) across ALL displayed rows on the
+  // page — the flat top-20 lists, all Bonding rows, and Rug Board —
+  // and suffix every address of a symbol with more than one distinct
+  // address. The same address in several tables is the same token,
+  // so it counts once and gets no suffix. Different addresses are
+  // never merged; the suffix is display only, clicking still opens
+  // the right token by CA.
+  const dupSuffixesForAll = (data, launchpad = "all") => {
+    const narrList = launchpad !== "all" && data.narrativesTokensByLaunchpad?.[launchpad]
+      ? data.narrativesTokensByLaunchpad[launchpad]
+      : data.narratives_tokens ?? [];
+    const lpList = launchpad !== "all" && data.launchpadTokensByLaunchpad?.[launchpad]
+      ? data.launchpadTokensByLaunchpad[launchpad]
+      : data.launchpad_tokens ?? [];
+    const allRows = [
+      ...(narrList ?? []),
+      ...(lpList ?? []),
+      ...bondingRows(data, "24h", launchpad, null),
+      ...(data.rugs ?? []).filter((r) => launchpad === "all" || r.launchpad === launchpad),
+    ];
+    const bySymbol = new Map();
+    for (const r of allRows) {
+      const k = String(r.token ?? "").toLowerCase();
+      if (!k || !r.tokenAddress) continue;
+      if (!bySymbol.has(k)) bySymbol.set(k, new Set());
+      bySymbol.get(k).add(r.tokenAddress);
+    }
+    const out = new Map();
+    for (const [k, addrs] of bySymbol) {
+      if (addrs.size > 1) for (const a of addrs) out.set(a, ` · ${String(a).slice(0, 4)}`);
+    }
+    return out;
+  };
+
   const parseAge = (s) => {
     const m = String(s ?? "").match(/^(\d+(?:\.\d+)?)\s*(m|h|d)$/);
     if (!m) return 0;
@@ -99,7 +138,7 @@
   // gainers, hottest first), or the per-launchpad list when the
   // launchpad filter is on. No 0.0% tokens, no dead tokens: the
   // backend only puts change1h > 0 tokens in this list.
-  const renderNarratives = (data, timeframe, sort = { key: "change1h", dir: "desc" }, launchpad = "all") => {
+  const renderNarratives = (data, timeframe, sort = { key: "change1h", dir: "desc" }, launchpad = "all", suffixes) => {
     const list = launchpad !== "all" && data.narrativesTokensByLaunchpad?.[launchpad]
       ? data.narrativesTokensByLaunchpad[launchpad]
       : data.narratives_tokens;
@@ -111,10 +150,10 @@
       if (k === "age") return parseAge(r.age);
       return r[k];
     });
-    const suffixes = dupSuffixes(rows);
+    const suffixMap = suffixes ?? dupSuffixes(rows);
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixes))}</td><td${r.narrative === "Other" ? ' class="narrative-other"' : ""}>${r.narrative}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixMap))}</td><td${r.narrative === "Other" ? ' class="narrative-other"' : ""}>${r.narrative}</td>` +
           `<td data-flash-key="narr:${r.tokenAddress}:change1h" class="num ${F.pctClass(r.change1h)}">${fmtChange(r.change1h, r.unreliable1h)}</td>` +
           `<td data-flash-key="narr:${r.tokenAddress}:price" class="num">${F.fmtPrice(r.price)}</td>` +
           `<td data-flash-key="narr:${r.tokenAddress}:fdv" class="num">${F.fmtUsd(r.fdv)}</td>` +
@@ -124,14 +163,14 @@
       .join("");
   };
 
-  const renderBonding = (data, timeframe, launchpad, sort, pagination) => {
+  const renderBonding = (data, timeframe, launchpad, sort, pagination, globalSuffixes) => {
     // Bonding Radar shows 1h change only: 6h and 24h change are
     // identical for most new tokens (launched minutes ago), so they
     // add no information, they only take width and make the table
     // wrap. Columns: Token | Launchpad | Price | FDV | Liquidity |
     // 1h change | Volume 24h | Bonding progress | Age (9 columns).
     const allRows = bondingRows(data, timeframe, launchpad, sort);
-    const suffixes = dupSuffixes(allRows);
+    const suffixes = globalSuffixes ?? dupSuffixes(allRows);
     const rows = pagination
       ? paginateRows(allRows, pagination.page, pagination.pageSize).pageRows
       : allRows;
@@ -167,7 +206,7 @@
   // per-launchpad list when the launchpad filter is on. No 0.0%
   // tokens, no dead tokens: the backend only puts change1h > 0
   // tokens in this list.
-  const renderLaunchpads = (data, timeframe, sort = { key: "change1h", dir: "desc" }, launchpad = "all") => {
+  const renderLaunchpads = (data, timeframe, sort = { key: "change1h", dir: "desc" }, launchpad = "all", suffixes) => {
     const list = launchpad !== "all" && data.launchpadTokensByLaunchpad?.[launchpad]
       ? data.launchpadTokensByLaunchpad[launchpad]
       : data.launchpad_tokens;
@@ -179,10 +218,10 @@
       if (k === "age") return parseAge(r.age);
       return r[k];
     });
-    const suffixes = dupSuffixes(rows);
+    const suffixMap = suffixes ?? dupSuffixes(rows);
     return rows
       .map(
-        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixes))}</td><td>${r.launchpad_label}</td>` +
+        (r) => `<tr><td>${tokenCell(r.token, r.imageUrl, r.tokenAddress, dupLabel(r, suffixMap))}</td><td>${r.launchpad_label}</td>` +
           `<td data-flash-key="lp:${r.tokenAddress}:change1h" class="num ${F.pctClass(r.change1h)}">${fmtChange(r.change1h, r.unreliable1h)}</td>` +
           `<td data-flash-key="lp:${r.tokenAddress}:price" class="num">${F.fmtPrice(r.price)}</td>` +
           `<td data-flash-key="lp:${r.tokenAddress}:fdv" class="num">${F.fmtUsd(r.fdv)}</td>` +
@@ -192,7 +231,7 @@
       .join("");
   };
 
-  const renderRugs = (data, timeframe, launchpad, sort = { key: "down", dir: "asc" }) => {
+  const renderRugs = (data, timeframe, launchpad, sort = { key: "down", dir: "asc" }, globalSuffixes) => {
     const key = timeframe === "1h" ? "down_1h" : timeframe === "6h" ? "down_6h" : "down_24h";
     const filtered = data.rugs.filter((r) => launchpad === "all" || r.launchpad === launchpad);
     const rows = sortRows(filtered, sort, (r, k) => {
@@ -202,7 +241,7 @@
       return r[k];
     });
     if (!rows.length) return `<tr><td colspan="7">No rugs for this launchpad yet.</td></tr>`;
-    const suffixes = dupSuffixes(rows);
+    const suffixes = globalSuffixes ?? dupSuffixes(rows);
     return rows
       .map((r) => {
         // Liquidity down is a "down" heading: a 0 or positive value is
@@ -235,6 +274,7 @@
     paginateRows,
     launchpads: renderLaunchpads,
     rugs: renderRugs,
+    dupSuffixesForAll,
     tokenCell,
   };
 })();

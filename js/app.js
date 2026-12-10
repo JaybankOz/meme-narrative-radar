@@ -109,30 +109,59 @@
     if (summary) {
       const rows = data.launchpads ?? [];
       summary.textContent = rows.length
-        ? `League summary: ${rows.map((r) => `${r.label}: ${r.tokens_total ?? 0} tokens`).join(" · ")}`
+        ? `League summary (tokens in this snapshot): ${rows.map((r) => `${r.label}: ${r.tokens_total ?? 0}`).join(" · ")}`
         : "League summary: no data yet";
     }
-    $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"], state.launchpad);
+    // Biggest loser launchpad: the line in index.html is only a
+    // placeholder ("none yet"), so renderAll must fill it from
+    // data.biggestLoser on every render, or it never changes.
+    // A launchpad is a loser only if it actually lost dollars in
+    // 24h (fdv_change_24h < 0). A top losing token is shown only
+    // if it is strictly negative in 1h: a flat 0.0% token (Qoomer)
+    // is not a loser, so the line shows no token then, just the
+    // launchpad and the dollar change. No loser at all means
+    // "none yet" — that is the correct fallback, not the default.
+    const loserLine = $("#biggest-loser-line");
+    if (loserLine) {
+      const bl = data.biggestLoser;
+      if (bl && typeof bl.fdv_change_24h === "number" && bl.fdv_change_24h < 0) {
+        let text = `Biggest loser launchpad in dollars today: ${bl.label}, ${window.MNR.format.fmtSignedUsd(bl.fdv_change_24h)}.`;
+        const loser = (bl.top_losers ?? [])[0];
+        if (loser && typeof loser.change1h === "number" && loser.change1h < 0 && bl.top_loser !== "—" && bl.top_loser !== "none") {
+          text += ` Top losing token: ${loser.label}.`;
+        }
+        loserLine.textContent = text;
+      } else {
+        loserLine.textContent = "Biggest loser launchpad in dollars today: none yet.";
+      }
+    }
+    // Duplicate symbols across the whole page: a symbol that appears
+    // in more than one table (MOOTS in Top Narratives and in Bonding
+    // Radar) needs the same short-CA suffix everywhere, not just in
+    // the table where it happens to repeat. Computed once, from all
+    // displayed rows, and passed to every board.
+    const dupSuffixes = window.MNR.render.dupSuffixesForAll(data, state.launchpad);
+    $("#narrative-board tbody").innerHTML = window.MNR.render.narratives(data, state.timeframes["narrative-board"], state.sorts["narrative-board"], state.launchpad, dupSuffixes);
     // Bonding pagination: clamp to the filtered total, so a filter or
     // sort that shrinks the list never leaves an empty page.
     const bondingTotal = window.MNR.render.bondingTotal(data, state.launchpad);
     const bondingPages = Math.max(1, Math.ceil(bondingTotal / state.bondingPageSize));
     state.bondingPage = Math.min(Math.max(1, state.bondingPage), bondingPages);
-    $("#bonding-radar tbody").innerHTML = window.MNR.render.bonding(data, state.timeframes["bonding-radar"], state.launchpad, state.sorts["bonding-radar"], { page: state.bondingPage, pageSize: state.bondingPageSize });
+    $("#bonding-radar tbody").innerHTML = window.MNR.render.bonding(data, state.timeframes["bonding-radar"], state.launchpad, state.sorts["bonding-radar"], { page: state.bondingPage, pageSize: state.bondingPageSize }, dupSuffixes);
     const label = $("#bonding-page-label");
     if (label) {
       const start = bondingTotal ? (state.bondingPage - 1) * state.bondingPageSize + 1 : 0;
       const end = Math.min(bondingTotal, state.bondingPage * state.bondingPageSize);
       label.textContent = bondingTotal
-        ? `Page ${state.bondingPage} of ${bondingPages} (${start}-${end} of ${bondingTotal})`
+        ? `Page ${state.bondingPage} of ${bondingPages} (${start}-${end} of ${bondingTotal} bonding tokens)`
         : "Page 1 of 1";
     }
     const prev = $("#bonding-prev");
     if (prev) prev.disabled = state.bondingPage <= 1;
     const next = $("#bonding-next");
     if (next) next.disabled = state.bondingPage >= bondingPages;
-    $("#launchpad-league tbody").innerHTML = window.MNR.render.launchpads(data, state.timeframes["launchpad-league"], state.sorts["launchpad-league"], state.launchpad);
-    $("#rug-board tbody").innerHTML = window.MNR.render.rugs(data, state.timeframes["rug-board"], state.launchpad, state.sorts["rug-board"]);
+    $("#launchpad-league tbody").innerHTML = window.MNR.render.launchpads(data, state.timeframes["launchpad-league"], state.sorts["launchpad-league"], state.launchpad, dupSuffixes);
+    $("#rug-board tbody").innerHTML = window.MNR.render.rugs(data, state.timeframes["rug-board"], state.launchpad, state.sorts["rug-board"], dupSuffixes);
     // Re-highlight the selected token row after re-rendering, so the
     // highlight survives the 60s refresh.
     markSelectedRow();

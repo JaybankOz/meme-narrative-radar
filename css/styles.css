@@ -558,6 +558,13 @@ th.num .sort-btn {
   white-space: nowrap;
 }
 
+/* Bonding Radar headers must stay on one line: "Volume 24h" wrapped
+   to two lines at 1366px, with its sort arrow on the second line.
+   The label is now "Vol 24h" and this button never wraps. */
+#bonding-radar .sort-btn {
+  white-space: nowrap;
+}
+
 /* Top gainers, compact: up to 3 tokens stack in one cell, so the
    buttons are small and the row stays short. No horizontal scroll. */
 #narrative-board .token-btn,

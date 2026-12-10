@@ -49,6 +49,7 @@
         </table>
       </div>
       <p class="section-note">Narratives are tagged by keyword from token name and symbol, because CoinGecko onchain pools carry no categories, so most tokens read Other.</p>
+      <p class="section-note">A suffix like “· 45SN” is the first 4 characters of the token contract address, to tell same-name tokens apart.</p>
     </section>
 
     <section id="bonding-radar">
@@ -64,7 +65,7 @@
               <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="fdv" aria-label="Sort by FDV">FDV <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="liquidity" aria-label="Sort by Liquidity">Liquidity <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col" data-change-col="bonding-radar" data-timeframe="1h"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="change_1h" aria-label="Sort by 1h change">1h change <span class="sort-arrow" aria-hidden="true"></span></button></th>
-              <th scope="col" class="col-volume"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="volume_24h" aria-label="Sort by Volume 24h">Volume 24h <span class="sort-arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" class="col-volume"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="volume_24h" aria-label="Sort by Volume 24h">Vol 24h <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="bonding_progress" aria-label="Sort by Bonding progress">Progress <span class="sort-arrow" aria-hidden="true"></span></button></th>
               <th scope="col" class="col-age"><button type="button" class="sort-btn" data-board="bonding-radar" data-sort="age" aria-label="Sort by Age">Age <span class="sort-arrow" aria-hidden="true"></span></button></th>
             </tr>
@@ -106,6 +107,7 @@
         </table>
       </div>
       <p id="biggest-loser-line" class="summary-box">Biggest loser launchpad in dollars today: none yet.</p>
+      <p class="section-note">Counts are distinct tokens in this snapshot, from the first 4 pages per launchpad plus trending and new pools, not total market launches. Each launchpad list is capped at 4 pages, so a count of 80 means at least 80, not exactly 80 in the market. Bonding Radar counts only tokens under $100,000 FDV that are not dead, so its total is lower.</p>
     </section>
 
     <section id="rug-board">

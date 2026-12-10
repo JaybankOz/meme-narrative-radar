@@ -356,3 +356,73 @@ check("fmtUsd missing is —, real 0 stays $0.00",
   fmt.fmtUsd(null) === "—" && fmt.fmtUsd(undefined) === "—" && fmt.fmtUsd(0) === "$0.00");
 check("fmtCappedPct shows >10,000% when unreliable, real value otherwise",
   fmt.fmtCappedPct(10_000, true) === ">10,000%" && fmt.fmtCappedPct(282.4, false) === "+282.4%");
+
+// ---- 2026-12-10 fix round 2: biggest loser, Vol header, league counts, page-wide dup suffixes ----
+// 1. Biggest loser line: renderAll must fill #biggest-loser-line from
+// data.biggestLoser on every render (the HTML placeholder alone never
+// changes), with a $ sign via fmtSignedUsd, a top losing token only
+// when strictly negative in 1h, and "none yet" only as the fallback.
+check("app.js renderAll fills biggest-loser line from data.biggestLoser with $ sign",
+  appJsTop.includes('$("#biggest-loser-line")') && appJsTop.includes("data.biggestLoser") &&
+  appJsTop.includes("fdv_change_24h < 0") && appJsTop.includes("fmtSignedUsd(bl.fdv_change_24h)"));
+check("app.js biggest loser shows a top losing token only when strictly negative in 1h",
+  appJsTop.includes("top_losers") && appJsTop.includes("loser.change1h < 0") &&
+  appJsTop.includes('bl.top_loser !== "—"'));
+check("app.js biggest loser fallback is none yet when no launchpad lost dollars",
+  appJsTop.includes('"Biggest loser launchpad in dollars today: none yet."'));
+check("Biggest loser formats as LetsBonk, -$9,420 with $ sign (fmtSignedUsd)",
+  fmt.fmtSignedUsd(-9_419.84) === "-$9,420");
+// 2. Bonding Volume header is "Vol 24h" on one line, never wrapping.
+check("Bonding Volume header is Vol 24h, not Volume 24h",
+  indexHtml.includes('aria-label="Sort by Volume 24h">Vol 24h <span') &&
+  !indexHtml.includes(">Volume 24h <span"));
+check("CSS: Bonding sort buttons never wrap",
+  /#bonding-radar \.sort-btn\s*{[^}]*white-space:\s*nowrap/s.test(css));
+// 3. League counts are labelled as tokens in this snapshot, with the
+// honest cap note; Bonding pagination says bonding tokens.
+check("League summary is labelled tokens in this snapshot",
+  appJsTop.includes("League summary (tokens in this snapshot)"));
+check("League counts footnote is honest about the 4-page cap and the Bonding difference",
+  indexHtml.includes("distinct tokens in this snapshot") &&
+  indexHtml.includes("capped at 4 pages") &&
+  indexHtml.includes("not total market launches") &&
+  indexHtml.includes("Bonding Radar counts only tokens under $100,000 FDV"));
+check("Bonding pagination label says bonding tokens",
+  appJsTop.includes("bonding tokens"));
+// 4. Duplicate suffixes are page-wide, not per-table: MOOTS once in
+// Top Narratives and once (different address, different case) in
+// Bonding Radar must get a suffix in BOTH tables, and a symbol seen
+// only once on the page gets none.
+const pageWideData = {
+  narratives_tokens: [
+    { token: "MOOTS", tokenName: "Moots A", tokenAddress: "Aaaa11111111111111111111111111111111", poolAddress: "addrPA", imageUrl: "", narrative: "Other", change1h: 90, price: 0.001, fdv: 10_000, liquidity: 1_000, age: "5m" },
+    { token: "SOLO", tokenName: "Solo", tokenAddress: "Solo11111111111111111111111111111111", poolAddress: "addrPS", imageUrl: "", narrative: "Dog", change1h: 50, price: 0.001, fdv: 10_000, liquidity: 1_000, age: "5m" },
+  ],
+  launchpad_tokens: [
+    { token: "MOOTS", tokenName: "Moots A", tokenAddress: "Aaaa11111111111111111111111111111111", poolAddress: "addrPA", imageUrl: "", narrative: "Other", launchpad: "pump-fun", launchpad_label: "Pump.fun", change1h: 90, price: 0.001, fdv: 10_000, liquidity: 1_000, age: "5m" },
+  ],
+  bonding: [
+    { token: "moots", tokenName: "moots B", tokenAddress: "Bbbb22222222222222222222222222222222", poolAddress: "addrPB", imageUrl: "", launchpad: "pump-fun", launchpad_label: "Pump.fun", price: 0.001, fdv: 10_000, liquidity: 1_000, change_1h: 80, change_6h: 80, change_24h: 80, volume_24h: 1_000, bonding_progress: 10, age: "5m" },
+  ],
+  rugs: [],
+};
+const pageWideSuffixes = render.dupSuffixesForAll(pageWideData, "all");
+check("Page-wide dup suffixes: MOOTS has two distinct addresses, so both get a suffix",
+  pageWideSuffixes.get("Aaaa11111111111111111111111111111111") === " · Aaaa" &&
+  pageWideSuffixes.get("Bbbb22222222222222222222222222222222") === " · Bbbb");
+check("Page-wide dup suffixes: SOLO has one address on the page, so no suffix",
+  !pageWideSuffixes.has("Solo11111111111111111111111111111111"));
+const pageWideNarr = render.narratives(pageWideData, "24h", { key: "change1h", dir: "desc" }, "all", pageWideSuffixes);
+check("Page-wide dup suffix shows in Top Narratives even though MOOTS appears once there",
+  pageWideNarr.includes("MOOTS · Aaaa") && !pageWideNarr.includes("SOLO ·"));
+const pageWideBond = render.bonding(pageWideData, "24h", "all", { key: "change_1h", dir: "desc" }, { page: 1, pageSize: 10 }, pageWideSuffixes);
+check("Page-wide dup suffix shows in Bonding Radar for the other MOOTS mint",
+  pageWideBond.includes("moots · Bbbb"));
+const pageWideLp = render.launchpads(pageWideData, "24h", { key: "change1h", dir: "desc" }, "all", pageWideSuffixes);
+check("Page-wide dup suffix shows in Launchpad League for the same MOOTS mint",
+  pageWideLp.includes("MOOTS · Aaaa"));
+check("Suffix explanation footnote is on the page under the first table",
+  indexHtml.includes("first 4 characters of the token contract address") &&
+  indexHtml.includes("to tell same-name tokens apart"));
+console.log(`Column order test (round 2): ${failures} failures.`);
+if (failures) process.exit(1);
