@@ -248,6 +248,8 @@
     }
     $("#detail-narrative").textContent = `Narrative: ${row.narrative ?? "none yet"}`;
     $("#detail-launchpad").textContent = `Launchpad: ${row.launchpad_label ?? row.launchpad ?? "none yet"}`;
+    const ageEl = $("#detail-age");
+    if (ageEl) ageEl.textContent = `Age: ${row.age ?? "none yet"}`;
     $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
       `${window.MNR.format.fmtUsd(row.fdv)}</td><td>${window.MNR.format.fmtUsd(row.liquidity)}</td>` +
       `<td>${(row.securityFlags ?? ["No security data available yet"]).join("; ")}</td></tr>`;
@@ -271,7 +273,7 @@
     for (const t of flatTokens) {
       if (!t.tokenAddress) continue;
       if (t.tokenAddress.toUpperCase() === needle || String(t.token).toUpperCase() === needle) {
-        rows.push({ token: t.token, tokenName: t.tokenName || t.token, tokenAddress: t.tokenAddress, poolAddress: t.poolAddress, imageUrl: t.imageUrl, narrative: t.narrative ?? "none yet", launchpad: t.launchpad ?? "none yet", launchpad_label: t.launchpad_label ?? "none yet", price: t.price, fdv: t.fdv, liquidity: t.liquidity });
+        rows.push({ token: t.token, tokenName: t.tokenName || t.token, tokenAddress: t.tokenAddress, poolAddress: t.poolAddress, imageUrl: t.imageUrl, narrative: t.narrative ?? "none yet", launchpad: t.launchpad ?? "none yet", launchpad_label: t.launchpad_label ?? "none yet", price: t.price, fdv: t.fdv, liquidity: t.liquidity, age: t.age });
       }
     }
     const allNarratives = [
@@ -366,6 +368,8 @@
       $("#detail-token").textContent = `Token: ${name} (not found)`;
       $("#detail-narrative").textContent = "Narrative: none yet";
       $("#detail-launchpad").textContent = "Launchpad: none yet";
+      const ageEl = $("#detail-age");
+      if (ageEl) ageEl.textContent = "Age: none yet";
       $("#detail-body").innerHTML = `<tr><td colspan="4">No data for this token yet.</td></tr>`;
       const chart = $("#detail-chart");
       if (chart) chart.textContent = "Price chart: not available yet.";

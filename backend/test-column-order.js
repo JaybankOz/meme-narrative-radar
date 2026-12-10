@@ -205,8 +205,19 @@ check("Daily Recap keeps its loser and rug lines, and its Copy button",
   sectionHtml("daily-recap").includes("Biggest loser launchpad today") &&
   sectionHtml("daily-recap").includes("Biggest suspected rug today") &&
   indexHtml.includes('id="copy-recap"'));
-check("CSS: the five section headings are centered with no left bar",
-  /#narrative-board h2,\s*#bonding-radar h2,\s*#launchpad-league h2,\s*#rug-board h2,\s*#daily-recap h2\s*{[^}]*text-align:\s*center[^}]*border-left:\s*none/s.test(css));
+check("CSS: the six section headings are centered with no left bar",
+  /#narrative-board h2,\s*#bonding-radar h2,\s*#launchpad-league h2,\s*#rug-board h2,\s*#token-detail h2,\s*#daily-recap h2\s*{[^}]*text-align:\s*center[^}]*border-left:\s*none/s.test(css));
+check("Token Detail placeholder sentence is gone, section is hidden until a token is selected",
+  !indexHtml.includes("Select a token from any board to see its detail here.") &&
+  indexHtml.includes('<section id="token-detail" hidden>'));
+check("Token Detail layout is a row: CA info left, chart right, in a .detail-layout grid",
+  indexHtml.includes('class="detail-layout"') &&
+  indexHtml.includes('class="detail-info"') &&
+  indexHtml.includes('class="detail-chart-col"') &&
+  /\.detail-layout\s*{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 3fr\)/s.test(css) &&
+  /@media \(max-width: 40rem\)\s*{[^}]*\.detail-layout\s*{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s.test(css));
+check("Token Detail chart is smaller: SVG max-height 220px",
+  /\.price-chart-svg\s*{[^}]*max-height:\s*220px/s.test(css));
 check("CSS: .section-note is small and centered",
   /\.section-note\s*{[^}]*font-size:\s*0\.8rem[^}]*text-align:\s*center/s.test(css));
 check("CSS: Bonding pagination at the bottom is smaller",

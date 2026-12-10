@@ -24,16 +24,27 @@ const check = (label, ok) => { if (!ok) { failures += 1; console.log(`FAIL ${lab
 const day = 86_400;
 const base = 1_765_000_000;
 const rising = Array.from({ length: 5 }, (_, i) => [base + i * day, 0.01 + i * 0.001, 0.02, 0.009, 0.01 + i * 0.001, 1000]);
-const falling = Array.from({ length: 5 }, (_, i) => [base + i * day, 0.05 - i * 0.001, 0.06, 0.04, 0.05 - i * 0.001, 1000]);
+// Falling candles must really fall: close below open, so the
+// candle body is red, not a flat open == close candle.
+const falling = Array.from({ length: 5 }, (_, i) => [base + i * day, 0.05 - i * 0.001, 0.06, 0.04, 0.049 - i * 0.001, 1000]);
+// Mixed: one up candle, one down candle, from real OHLCV rows.
+const mixed = [
+  [base, 0.01, 0.012, 0.009, 0.011, 100],
+  [base + day, 0.011, 0.012, 0.008, 0.009, 100],
+];
 
 const svg = render.priceChart(rising);
 check("priceChart returns an svg", svg.startsWith("<svg") && svg.includes("</svg>"));
-check("priceChart has a polyline with 5 points", (svg.match(/[\d.]+,[\d.]+/g) ?? []).length >= 5);
-check("priceChart rising line is green", svg.includes('stroke="#176b3a"'));
+check("priceChart is a candlestick chart, not a line chart: no polyline", !svg.includes("<polyline"));
+check("priceChart draws one candle body per candle", (svg.match(/class="candle"/g) ?? []).length === 5);
+check("priceChart draws a wick line per candle", (svg.match(/<line /g) ?? []).length >= 5);
+check("priceChart rising candles are green", svg.includes('fill="#176b3a"'));
 check("priceChart shows latest close", svg.includes("Latest close"));
 check("priceChart shows 5 daily candles", svg.includes("5 daily candles"));
-check("priceChart falling line is red", render.priceChart(falling).includes('stroke="#a52b2b"'));
-check("priceChart with 1 candle returns empty, no fake line", render.priceChart([rising[0]]) === "");
+check("priceChart falling candles are red", render.priceChart(falling).includes('fill="#a52b2b"'));
+const mixedSvg = render.priceChart(mixed);
+check("priceChart mixed chart has both a green and a red candle", mixedSvg.includes('fill="#176b3a"') && mixedSvg.includes('fill="#a52b2b"') && (mixedSvg.match(/class="candle"/g) ?? []).length === 2);
+check("priceChart with 1 candle returns empty, no fake candle", render.priceChart([rising[0]]) === "");
 check("priceChart with no data returns empty", render.priceChart([]) === "" && render.priceChart(null) === "");
 check("priceChart ignores rows with a bad close", render.priceChart([rising[0], [base + day, 0.01, 0.02, 0.009, "nope", 100], rising[2]]) !== "");
 check("priceChart accepts millisecond timestamps", render.priceChart(rising.map((r) => [r[0] * 1000, ...r.slice(1)])) !== "");

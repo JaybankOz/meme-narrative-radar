@@ -227,13 +227,14 @@ h2 {
 }
 
 /* Centered section headings: Top Narratives, Bonding Radar,
-   Launchpad League, Rug Board and Daily Recap. The left blue
-   bar is removed here, it only fits a left-aligned heading.
-   Token Detail keeps its left-aligned heading. */
+   Launchpad League, Rug Board, Token Detail and Daily Recap. The
+   left blue bar is removed here, it only fits a left-aligned
+   heading. */
 #narrative-board h2,
 #bonding-radar h2,
 #launchpad-league h2,
 #rug-board h2,
+#token-detail h2,
 #daily-recap h2 {
   text-align: center;
   padding-left: 0;
@@ -691,7 +692,27 @@ td:first-child {
   font-size: 0.8rem;
 }
 
-/* Token Detail price chart (inline SVG from CoinGecko OHLCV closes) */
+/* Token Detail: CA / info on the left, chart on the right, in a
+   row to save space. The chart lives only in its right-hand
+   column, so it is smaller, not full width. Stacks to one
+   column on narrow screens. */
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.detail-info {
+  min-width: 0;
+}
+
+.detail-chart-col {
+  min-width: 0;
+}
+
+/* Token Detail candlestick chart (inline SVG from real CoinGecko
+   OHLCV open / high / low / close) */
 #detail-chart {
   color: var(--muted);
 }
@@ -705,7 +726,14 @@ td:first-child {
 .price-chart-svg {
   width: 100%;
   height: auto;
+  max-height: 220px;
   display: block;
+}
+
+@media (max-width: 40rem) {
+  .detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Token Detail: CA and links stand out in blue. */
