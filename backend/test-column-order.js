@@ -206,17 +206,19 @@ check("Rug Board heading paragraphs are gone",
 check("Rug Board reserve note is an HTML comment, not a visible paragraph",
   !sectionHtml("rug-board").includes("<p>A token with no liquidity left") &&
   indexHtml.includes("<!-- Rug Board note: a token with no liquidity left"));
-check("Daily Recap generic paragraph is gone",
-  !indexHtml.includes("One snapshot for today"));
-check("Daily Recap still has 5 lines, each with a label and a value span",
-  (sectionHtml("daily-recap").match(/class="recap-label"/g) ?? []).length === 5 &&
-  (sectionHtml("daily-recap").match(/class="recap-value"/g) ?? []).length === 5);
-check("Daily Recap keeps its loser and rug lines, and its Copy button",
-  sectionHtml("daily-recap").includes("Biggest loser launchpad today") &&
-  sectionHtml("daily-recap").includes("Biggest suspected rug today") &&
-  indexHtml.includes('id="copy-recap"'));
-check("CSS: the six section headings are centered with no left bar",
-  /#narrative-board h2,\s*#bonding-radar h2,\s*#launchpad-league h2,\s*#rug-board h2,\s*#token-detail h2,\s*#daily-recap h2\s*{[^}]*text-align:\s*center[^}]*border-left:\s*none/s.test(css));
+check("Daily Recap is scrapped entirely: no section, no list, no copy button",
+  !indexHtml.includes('id="daily-recap"') &&
+  !indexHtml.includes('id="recap-list"') &&
+  !indexHtml.includes('id="copy-recap"') &&
+  !indexHtml.includes("Daily Recap") &&
+  !indexHtml.includes("recap-label") &&
+  !indexHtml.includes("recap-value") &&
+  !css.includes("#daily-recap") &&
+  !css.includes(".recap-label") &&
+  !css.includes(".recap-value") &&
+  !css.includes("#copy-recap"));
+check("CSS: the five section headings are centered with no left bar",
+  /#narrative-board h2,\s*#bonding-radar h2,\s*#launchpad-league h2,\s*#rug-board h2,\s*#token-detail h2\s*{[^}]*text-align:\s*center[^}]*border-left:\s*none/s.test(css));
 check("Token Detail placeholder sentence is gone, section is hidden until a token is selected",
   !indexHtml.includes("Select a token from any board to see its detail here.") &&
   indexHtml.includes('<section id="token-detail" hidden>'));
@@ -268,18 +270,6 @@ check("CSS: .section-note is small and centered",
 check("CSS: Bonding pagination at the bottom is smaller",
   /#bonding-radar \.pagination-controls\s*{[^}]*font-size:\s*0\.8rem/s.test(css) &&
   /#bonding-radar \.pagination-controls button,\s*#bonding-radar \.pagination-controls select\s*{[^}]*min-height:\s*1\.9rem/s.test(css));
-check("CSS: Daily Recap is a centered card, each line a flex row with label and value",
-  /#daily-recap ul\s*{[^}]*list-style:\s*none[^}]*display:\s*grid[^}]*margin-inline:\s*auto/s.test(css) &&
-  /#daily-recap li\s*{[^}]*display:\s*flex[^}]*justify-content:\s*space-between/s.test(css) &&
-  /\.recap-label\s*{[^}]*font-weight:\s*650/s.test(css) &&
-  /\.recap-value\s*{[^}]*font-weight:\s*650/s.test(css));
-// Recap render in app.js splits each line at the first ": " into
-// its label and value spans, so the text stays identical for Copy.
-const appJs = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
-check("app.js splits recap lines into .recap-label / .recap-value at the first colon",
-  appJs.includes('li.querySelector(".recap-label")') && appJs.includes('li.querySelector(".recap-value")') &&
-  appJs.includes('indexOf(": ")'));
-
 check("Rug Board copy has no Suspected or not enough history wording",
   !indexHtml.includes("Suspected") && !indexHtml.includes("not enough history"));
 
@@ -347,10 +337,10 @@ check("Other narrative cell is muted, Dog narrative cell is not",
 check("Launchpad League has a summary line above the table and a summary-box loser line",
   sectionHtml("launchpad-league").split("<table>")[0].includes('id="launchpad-summary"') &&
   sectionHtml("launchpad-league").includes('class="summary-box"'));
-// 10. Daily Recap win/loss classes and (24h) labels in app.js.
-check("app.js colours recap rows win/loss and labels 24h winners",
-  appJsTop.includes('classList.toggle("recap-win"') && appJsTop.includes('classList.toggle("recap-loss"') &&
-  appJsTop.includes("(24h)") && appJsTop.includes("fmtCappedPct"));
+check("app.js has no Daily Recap code: no updateRecap, no recap-list, no copy-recap",
+  !appJsTop.includes("updateRecap") && !appJsTop.includes("recap-list") &&
+  !appJsTop.includes("copy-recap") && !appJsTop.includes("recap-win") &&
+  !appJsTop.includes("recap-loss"));
 // 11. Footer date is en-GB "10 Dec 2026" style, not US MM/DD/YYYY.
 check("app.js formats Last updated as en-GB day month year",
   appJsTop.includes('toLocaleDateString("en-GB"') && appJsTop.includes('month: "short"'));

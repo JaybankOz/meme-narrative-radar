@@ -229,15 +229,14 @@ h2 {
 }
 
 /* Centered section headings: Top Narratives, Bonding Radar,
-   Launchpad League, Rug Board, Token Detail and Daily Recap. The
+   Launchpad League, Rug Board and Token Detail. The
    left blue bar is removed here, it only fits a left-aligned
    heading. */
 #narrative-board h2,
 #bonding-radar h2,
 #launchpad-league h2,
 #rug-board h2,
-#token-detail h2,
-#daily-recap h2 {
+#token-detail h2 {
   text-align: center;
   padding-left: 0;
   border-left: none;
@@ -994,61 +993,12 @@ th.num .sort-btn {
   }
 }
 
-/* Daily Recap: not a plain bullet list. A centered card, each
-   line its own row with a muted label on the left and the value
-   on the right, clearly separated, easy to read. */
-#daily-recap ul {
-  list-style: none;
-  display: grid;
-  gap: 0.5rem;
-  max-width: 38rem;
-  margin-inline: auto;
-  padding: 0;
-  text-align: left;
-}
-
-#daily-recap li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  background: var(--surface-soft);
-  font-size: 0.9rem;
-}
-
-.recap-label {
-  color: var(--muted);
-  font-weight: 650;
-}
-
-.recap-value {
-  color: var(--text);
-  font-weight: 650;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-/* Daily Recap: winner rows green, loser / rug rows red, so the
-   recap reads as a summary, not a plain list. */
-#daily-recap li.recap-win .recap-value {
-  color: var(--gain);
-}
-
-#daily-recap li.recap-loss .recap-value {
-  color: var(--loss);
-}
-
-#copy-recap,
 #copy-ca {
   background: var(--accent-deep);
   color: #ffffff;
   border-color: var(--accent-deep);
 }
 
-#copy-recap:hover,
 #copy-ca:hover {
   background: var(--accent);
   border-color: var(--accent);

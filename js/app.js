@@ -136,61 +136,6 @@
     prevFlash = new Map();
   };
 
-  // Daily Recap is always rendered from the live snapshot, even when
-  // a board is empty. A missing value shows "none yet", never a
-  // made-up name or a 0.0% / $0 value presented as real. Biggest loser
-  // comes only from data.biggestLoser, which the backend sets to null
-  // when no launchpad actually lost money with real tokens.
-  const updateRecap = () => {
-    const fmt = window.MNR.format;
-    const narratives = data.narratives ?? [];
-    const launchpads = data.launchpads ?? [];
-    const withTokens = launchpads.filter((r) => (r.tokens_total ?? r.tokens_7d ?? 0) > 0);
-    const narrative = narratives[0] ?? null;
-    const launchpad = [...withTokens].sort((a, b) => b.change_24h - a.change_24h)[0] ?? null;
-    const loser = data.biggestLoser ?? null;
-    const fastest = [...(data.bonding ?? [])].sort((a, b) => b.change_1h - a.change_1h)[0] ?? null;
-    const rug = data.rugs?.[0] ?? null;
-    // Winning narrative / launchpad are 24h grouped changes, while the
-    // boards show 1h top gainers, so label them "(24h)": Frog +1013.8%
-    // over 24h does not contradict a Frog token at +16.2% in 1h.
-    const items = [
-      narrative ? `Winning narrative today: ${narrative.name}, ${fmt.fmtPct(narrative.change_24h)} (24h)` : "Winning narrative today: none yet",
-      launchpad ? `Winning launchpad today: ${launchpad.label}, ${fmt.fmtPct(launchpad.change_24h)} (24h), ${fmt.fmtSignedUsd(launchpad.fdv_change_24h)}` : "Winning launchpad today: none yet",
-      loser ? `Biggest loser launchpad today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}` : "Biggest loser launchpad today: none yet",
-      fastest ? `Fastest bonding token today: ${fastest.token}, ${fmt.fmtCappedPct(fastest.change_1h, fastest.unreliable1h)} in 1 hour` : "Fastest bonding token today: none yet",
-      rug ? `Biggest suspected rug today: ${rug.token}, ${fmt.fmtUsd(rug.value_destroyed)} value destroyed` : "Biggest suspected rug today: none yet",
-    ];
-    const list = $("#recap-list");
-    // Each recap line is a label + value row (see .recap-label /
-    // .recap-value in styles.css). Split at the first ": " so the
-    // text stays exactly the same for Copy daily recap, which
-    // reads li.textContent.
-    if (list) [...list.querySelectorAll("li")].forEach((li, i) => {
-      if (!items[i]) return;
-      // Winner rows green, loser / rug rows red, so the recap reads
-      // as a summary, not a plain list. Lines: 0 narrative win,
-      // 1 launchpad win, 2 biggest loser, 3 fastest bonding win,
-      // 4 biggest rug.
-      li.classList.toggle("recap-win", i === 0 || i === 1 || i === 3);
-      li.classList.toggle("recap-loss", i === 2 || i === 4);
-      const split = items[i].indexOf(": ");
-      const label = li.querySelector(".recap-label");
-      const value = li.querySelector(".recap-value");
-      if (split < 0 || !label || !value) { li.textContent = items[i]; return; }
-      label.textContent = items[i].slice(0, split + 1);
-      value.textContent = items[i].slice(split + 2);
-    });
-    const line = $("#biggest-loser-line");
-    if (line) {
-      line.textContent = loser && loser.top_loser && loser.top_loser !== "none" && loser.top_loser !== "—"
-        ? `Biggest loser launchpad in dollars today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}. Top losing token from that launchpad: ${loser.top_loser}.`
-        : loser
-          ? `Biggest loser launchpad in dollars today: ${loser.label}, ${fmt.fmtSignedUsd(loser.fdv_change_24h)}.`
-          : "Biggest loser launchpad in dollars today: none yet.";
-    }
-  };
-
   const renderAll = () => {
     // League summary above the Launchpad League table, so it reads as
     // a league, not just a repeat of the Top Narratives list: per
@@ -228,7 +173,6 @@
     markSelectedRow();
     markActiveTimeColumns();
     markSortArrows();
-    updateRecap();
   };
 
   const markSortArrows = () => {
@@ -493,13 +437,6 @@
       return;
     }
 
-    const copyBtn = e.target.closest("#copy-recap");
-    if (copyBtn) {
-      const text = $$("#recap-list li").map((li) => li.textContent).join("\n");
-      navigator.clipboard?.writeText(text).catch(() => {});
-      copyBtn.textContent = "Copied";
-      setTimeout(() => { copyBtn.textContent = "Copy daily recap"; }, 1500);
-    }
   });
 
   // Page-size change resets to page 1, so the user never lands

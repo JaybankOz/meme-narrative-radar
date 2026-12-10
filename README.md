@@ -16,7 +16,6 @@ Deploy this repo on Vercel, or run it locally with `npm start` and open http://1
 - Biggest Loser Launchpad: the launchpad with the biggest dollar loss today, with its top losing token.
 - Rug Board: suspected rugs only, ranked by value destroyed. Rule is price down more than 90 percent in 24h plus a sharp liquidity drop. Peaks come from our own snapshot history since first seen.
 - Token Detail: click any token to see its price, FDV, liquidity and launchpad.
-- Daily Recap: one snapshot for today, with a copy button.
 - Every table header is clickable to sort. The time filter buttons above the tables were removed; timeframe is fixed at 24h and the 1h, 6h and 24h change headers in Bonding Radar do the sorting.
 
 ## How CoinGecko API is used
