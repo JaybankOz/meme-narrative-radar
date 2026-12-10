@@ -223,16 +223,19 @@ check("Token Detail is a centred profile card, no chart: no chart column, no cha
   indexHtml.includes('id="detail-stat-price"') &&
   indexHtml.includes('id="detail-fdv"') &&
   indexHtml.includes('id="detail-liquidity"') &&
-  indexHtml.includes('id="detail-security"') &&
-  indexHtml.includes('class="detail-badges"') &&
+  !indexHtml.includes('id="detail-security"') &&
+  !indexHtml.includes('class="detail-badges"') &&
+  !indexHtml.includes('class="detail-chip"') &&
+  !indexHtml.includes('class="detail-security"') &&
   indexHtml.includes('class="detail-ca-row"') &&
   /\.detail-card\s*{[^}]*max-width:\s*40rem[^}]*margin-inline:\s*auto/s.test(css) &&
   /\.detail-card #detail-token \.token-img\s*{[^}]*width:\s*48px/s.test(css) &&
   /\.detail-stat-value-price\s*{[^}]*font-size:\s*1\.3rem/s.test(css) &&
   /#token-detail\s*{[^}]*scroll-margin-top/s.test(css));
-check("Token Detail app.js fills stat tiles and chips, not the old table body",
+check("Token Detail app.js fills stat tiles, not chips or security",
   appJsTop.includes('detail-stat-price') && appJsTop.includes('detail-fdv') &&
-  appJsTop.includes('detail-liquidity') && appJsTop.includes('detail-security') &&
+  appJsTop.includes('detail-liquidity') && !appJsTop.includes('detail-security') &&
+  !appJsTop.includes('detail-narrative') && !appJsTop.includes('detail-age') &&
   !appJsTop.includes("detail-body"));
 check("No chart code anywhere: no priceChart, no candle data, no chart caption in JS/HTML/CSS",
   !renderJs.includes("priceChart") && !appJsTop.includes("priceChart") &&
