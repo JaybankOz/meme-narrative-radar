@@ -206,7 +206,7 @@
 
   const fillDetail = (row, name) => {
     const detailToken = $("#detail-token");
-    detailToken.textContent = `Token: ${row.token}`;
+    detailToken.textContent = row.token;
     if (row.imageUrl) {
       const img = document.createElement("img");
       img.className = "token-img";
@@ -220,7 +220,7 @@
     // with a copy button and links to verify it elsewhere. Never invented.
     currentCa = row.tokenAddress ?? "";
     const caEl = $("#detail-ca");
-    if (caEl) caEl.textContent = currentCa ? `Contract address (CA): ${currentCa}` : "Contract address (CA): none yet";
+    if (caEl) caEl.textContent = currentCa || "none yet";
     const copyCa = $("#copy-ca");
     if (copyCa) copyCa.disabled = !currentCa;
     const linksEl = $("#detail-links");
@@ -229,15 +229,18 @@
       if (currentCa) links.push(`<a href="https://solscan.io/token/${encodeURIComponent(currentCa)}" target="_blank" rel="noopener">Solscan</a>`);
       if (row.poolAddress) links.push(`<a href="https://www.geckoterminal.com/solana/pools/${encodeURIComponent(row.poolAddress)}" target="_blank" rel="noopener">GeckoTerminal pool</a>`);
       if (currentCa) links.push(`<a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noopener">CoinGecko</a>`);
-      linksEl.innerHTML = links.join(" · ");
+      linksEl.innerHTML = links.join("");
     }
-    $("#detail-narrative").textContent = `Narrative: ${row.narrative ?? "none yet"}`;
-    $("#detail-launchpad").textContent = `Launchpad: ${row.launchpad_label ?? row.launchpad ?? "none yet"}`;
+    $("#detail-narrative").textContent = row.narrative ?? "none yet";
+    $("#detail-launchpad").textContent = row.launchpad_label ?? row.launchpad ?? "none yet";
     const ageEl = $("#detail-age");
-    if (ageEl) ageEl.textContent = `Age: ${row.age ?? "none yet"}`;
-    $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
-      `${window.MNR.format.fmtUsd(row.fdv)}</td><td>${window.MNR.format.fmtUsd(row.liquidity)}</td>` +
-      `<td>${(row.securityFlags ?? ["No security data available yet"]).join("; ")}</td></tr>`;
+    if (ageEl) ageEl.textContent = row.age ?? "none yet";
+    // Stat tiles, not a plain table: price is the headline stat,
+    // larger than the FDV and Liquidity values.
+    $("#detail-stat-price").textContent = window.MNR.format.fmtPrice(row.price);
+    $("#detail-fdv").textContent = window.MNR.format.fmtUsd(row.fdv);
+    $("#detail-liquidity").textContent = window.MNR.format.fmtUsd(row.liquidity);
+    $("#detail-security").textContent = (row.securityFlags ?? ["No security data available yet"]).join("; ");
   };
 
   // Find a top gainer / top loser token (Narrative / Launchpad boards)
@@ -333,17 +336,20 @@
     if (!live) {
       currentCa = "";
       const caEl = $("#detail-ca");
-      if (caEl) caEl.textContent = "Contract address (CA): none yet";
+      if (caEl) caEl.textContent = "none yet";
       const copyCa = $("#copy-ca");
       if (copyCa) copyCa.disabled = true;
       const linksEl = $("#detail-links");
       if (linksEl) linksEl.innerHTML = "";
-      $("#detail-token").textContent = `Token: ${name} (not found)`;
-      $("#detail-narrative").textContent = "Narrative: none yet";
-      $("#detail-launchpad").textContent = "Launchpad: none yet";
+      $("#detail-token").textContent = `${name} (not found)`;
+      $("#detail-narrative").textContent = "none yet";
+      $("#detail-launchpad").textContent = "none yet";
       const ageEl = $("#detail-age");
-      if (ageEl) ageEl.textContent = "Age: none yet";
-      $("#detail-body").innerHTML = `<tr><td colspan="4">No data for this token yet.</td></tr>`;
+      if (ageEl) ageEl.textContent = "none yet";
+      $("#detail-stat-price").textContent = "—";
+      $("#detail-fdv").textContent = "—";
+      $("#detail-liquidity").textContent = "—";
+      $("#detail-security").textContent = "No data for this token yet.";
       return;
     }
     fillDetail(live, name);

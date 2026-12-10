@@ -212,13 +212,28 @@ check("CSS: the six section headings are centered with no left bar",
 check("Token Detail placeholder sentence is gone, section is hidden until a token is selected",
   !indexHtml.includes("Select a token from any board to see its detail here.") &&
   indexHtml.includes('<section id="token-detail" hidden>'));
-check("Token Detail is a centred card, no chart: no chart column, no chart SVG, no Latest close text",
+check("Token Detail is a centred profile card, no chart: no chart column, no chart SVG, no Latest close text, no price table",
   indexHtml.includes('class="detail-card"') &&
   !indexHtml.includes('class="detail-chart-col"') &&
   !indexHtml.includes('id="detail-chart"') &&
   !indexHtml.includes("Latest close") &&
   !indexHtml.includes("detail-layout") &&
-  /\.detail-card\s*{[^}]*max-width:\s*40rem[^}]*margin-inline:\s*auto/s.test(css));
+  !indexHtml.includes('id="detail-body"') &&
+  indexHtml.includes('class="detail-stats"') &&
+  indexHtml.includes('id="detail-stat-price"') &&
+  indexHtml.includes('id="detail-fdv"') &&
+  indexHtml.includes('id="detail-liquidity"') &&
+  indexHtml.includes('id="detail-security"') &&
+  indexHtml.includes('class="detail-badges"') &&
+  indexHtml.includes('class="detail-ca-row"') &&
+  /\.detail-card\s*{[^}]*max-width:\s*40rem[^}]*margin-inline:\s*auto/s.test(css) &&
+  /\.detail-card #detail-token \.token-img\s*{[^}]*width:\s*48px/s.test(css) &&
+  /\.detail-stat-value-price\s*{[^}]*font-size:\s*1\.3rem/s.test(css) &&
+  /#token-detail\s*{[^}]*scroll-margin-top/s.test(css));
+check("Token Detail app.js fills stat tiles and chips, not the old table body",
+  appJsTop.includes('detail-stat-price') && appJsTop.includes('detail-fdv') &&
+  appJsTop.includes('detail-liquidity') && appJsTop.includes('detail-security') &&
+  !appJsTop.includes("detail-body"));
 check("No chart code anywhere: no priceChart, no candle data, no chart caption in JS/HTML/CSS",
   !renderJs.includes("priceChart") && !appJsTop.includes("priceChart") &&
   !renderJs.toLowerCase().includes("ohlcv") && !appJsTop.toLowerCase().includes("ohlcv") &&
