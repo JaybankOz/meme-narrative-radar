@@ -71,41 +71,6 @@
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => [...document.querySelectorAll(sel)];
 
-  // Last updated shows seconds and a ticking "Xs ago" counter, so the
-  // page visibly moves every second even between 60s data refreshes.
-  let lastUpdatedAt = 0;
-  let lastUpdatedSnapshot = null;
-  const updateLastUpdated = (snapshot) => {
-    lastUpdatedSnapshot = snapshot;
-    const el = $("#last-updated");
-    if (!el) return;
-    const when = snapshot.updated ?? snapshot.updatedAt;
-    if (!when) {
-      el.textContent = "Last updated: not yet loaded";
-      lastUpdatedAt = 0;
-    } else {
-      lastUpdatedAt = new Date(when).getTime();
-      const d = new Date(when);
-      const ago = Math.max(0, Math.round((Date.now() - lastUpdatedAt) / 1000));
-      // Clear date format, not US MM/DD/YYYY: "10 Dec 2026, 11:11:56 AM".
-      const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-      const time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      el.textContent = `Last updated: ${date}, ${time} (${snapshot.source ?? "error"}, ${ago}s ago)`;
-    }
-    const status = $("#data-status");
-    // The "Xs ago" counter is honest: a refresh takes seconds to build
-    // (19 CoinGecko calls) and pauses while the tab is hidden, so the
-    // counter can legitimately pass 60s. Past 120s it is overdue, so
-    // say so instead of letting "live" and a stale time sit together.
-    if (status) {
-      const ago = lastUpdatedAt ? Math.max(0, Math.round((Date.now() - lastUpdatedAt) / 1000)) : 0;
-      status.textContent = ago > 120
-        ? "Live update overdue, retrying, showing last good data."
-        : snapshot.error ?? "";
-    }
-  };
-  const tickAgo = () => { if (lastUpdatedSnapshot) updateLastUpdated(lastUpdatedSnapshot); };
-
   // Flash changed cells after a refresh: capture the old cell text
   // (keyed by data-flash-key, set in render.js) before re-rendering,
   // then highlight cells whose text changed, green if the number went
@@ -472,7 +437,6 @@
         data = json;
         renderAll();
         applyFlash();
-        updateLastUpdated(json);
         return true;
       })
       .catch((err) => {
@@ -481,10 +445,6 @@
         if (initial) {
           data = emptySnapshot(`Live data unavailable (${err.message}), no data to show.`);
           renderAll();
-          updateLastUpdated(data);
-        } else {
-          const status = $("#data-status");
-          if (status) status.textContent = `Live update failed (${err.message}), showing last good data.`;
         }
         return false;
       })
@@ -508,12 +468,10 @@
   if (window.location.protocol === "file:") {
     data = emptySnapshot("Live data unavailable, open the site from a server, not as a file.");
     renderAll();
-    updateLastUpdated(data);
   } else {
     showLoading();
     loadSnapshot({ initial: true });
     setInterval(() => { loadSnapshot(); }, REFRESH_MS);
-    setInterval(tickAgo, 1000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && Date.now() - lastFetchAt >= REFRESH_MS) loadSnapshot();
     });

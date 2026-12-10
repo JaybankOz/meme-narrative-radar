@@ -175,9 +175,10 @@ check("Header first paragraph is the original wording plus Only on Solana",
   !indexHtml.includes("predicted"));
 check("Header Solana-only paragraph is gone",
   !indexHtml.includes("<p>Solana only. Pump.fun, Launchlab and LetsBonk only.</p>"));
-check("Last updated, LIVE note and data-status are in the footer, not the header",
-  indexHtml.split("<footer>")[1].includes('id="last-updated"') && indexHtml.split("<footer>")[1].includes('id="live-note"') && indexHtml.split("<footer>")[1].includes('id="data-status"') &&
-  !indexHtml.split("</header>")[0].includes('id="last-updated"') && !indexHtml.split("</header>")[0].includes('id="live-note"'));
+check("Last updated, LIVE note and data-status are gone entirely",
+  !indexHtml.includes('id="last-updated"') && !indexHtml.includes('id="live-note"') && !indexHtml.includes('id="data-status"') &&
+  !indexHtml.includes("Last updated") && !indexHtml.includes("refreshes about every 60 seconds") &&
+  !appJsTop.includes("updateLastUpdated") && !css.includes(".live-dot"));
 check("Narrative heading is Top Narratives, not Narrative Board",
   indexHtml.includes("<h2>Top Narratives</h2>") && !indexHtml.includes("Narrative Board"));
 // Captions moved above the table (2026-12-10 review fix): a section
@@ -341,11 +342,12 @@ check("app.js has no Daily Recap code: no updateRecap, no recap-list, no copy-re
   !appJsTop.includes("updateRecap") && !appJsTop.includes("recap-list") &&
   !appJsTop.includes("copy-recap") && !appJsTop.includes("recap-win") &&
   !appJsTop.includes("recap-loss"));
-// 11. Footer date is en-GB "10 Dec 2026" style, not US MM/DD/YYYY.
-check("app.js formats Last updated as en-GB day month year",
-  appJsTop.includes('toLocaleDateString("en-GB"') && appJsTop.includes('month: "short"'));
-check("Footer live note says refreshes about every 60 seconds, not updates every 60 seconds",
-  indexHtml.includes("refreshes about every 60 seconds") && !indexHtml.includes("updates every 60 seconds"));
+// Last updated / LIVE note were scrapped 2026-12-10: no Last updated
+// line, no LIVE note, no en-GB date formatting for it.
+check("Last updated and LIVE note are gone, no date formatting for them",
+  !appJsTop.includes('toLocaleDateString("en-GB"') &&
+  !indexHtml.includes("refreshes about every 60 seconds") &&
+  !indexHtml.includes("updates every 60 seconds"));
 // Format helpers: signed dollars keep the $ sign, missing is —.
 const fmt = global.window.MNR.format;
 check("fmtSignedUsd keeps the $ sign: -$9,420",

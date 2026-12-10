@@ -1004,22 +1004,6 @@ th.num .sort-btn {
   border-color: var(--accent);
 }
 
-/* LIVE indicator: cyan dot next to the "LIVE, updates every 60 seconds" note. */
-.live-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--cyan-400);
-  margin-right: 0.3rem;
-  animation: live-pulse 2s ease-in-out infinite;
-}
-
-@keyframes live-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
 /* Changed cells after a live refresh: brief green/red flash, ~1.5s. */
 .flash-up {
   background: rgba(21, 128, 61, 0.25);
