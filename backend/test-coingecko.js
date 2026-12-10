@@ -2,7 +2,7 @@
 // Tests each CoinGecko endpoint alone, in Stage 5 order, with pauses
 // between calls so unauthenticated requests do not trip the rate limit.
 // Prints real data, never the API key.
-const { getTrendingPools, getToken, getPoolOhlcv, getTokenInfo, CoinGeckoError } = require("./coingecko");
+const { getTrendingPools, getToken, getTokenInfo, CoinGeckoError } = require("./coingecko");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -15,7 +15,6 @@ const run = async () => {
 
   // Known token: first trending pool's base token.
   const tokenAddress = trending[0]?.tokenAddress;
-  const poolAddress = trending[0]?.poolAddress;
   if (!tokenAddress) throw new Error("no token in trending pools to test with");
 
   // 2. Token info.
@@ -23,14 +22,11 @@ const run = async () => {
   console.log(`2. token: ${token.name} (${token.symbol}) price=${token.priceUsd} fdv=${token.fdvUsd} topPools=${token.topPools.length}`);
   await sleep(8_000);
 
-  // 3. OHLCV for that token's pool.
-  const ohlcv = await getPoolOhlcv(poolAddress, { timeframe: "day", aggregate: 1, limit: 5 });
-  console.log(`3. ohlcv: ${ohlcv.length} candles, first=${JSON.stringify(ohlcv[0])}`);
-  await sleep(8_000);
-
-  // 4. Token info / security (same endpoint, by design).
+  // 3. Token info / security (same endpoint, by design).
+  // No candle-data step: the Token Detail chart was scrapped, so no
+  // candle data is fetched any more.
   const info = await getTokenInfo(tokenAddress);
-  console.log(`4. token info: ${info.name} securityFlags=${JSON.stringify(info.securityFlags)}`);
+  console.log(`3. token info: ${info.name} securityFlags=${JSON.stringify(info.securityFlags)}`);
   await sleep(8_000);
 
   // Handled error: bad token address.

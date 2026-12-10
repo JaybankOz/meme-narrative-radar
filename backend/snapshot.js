@@ -225,17 +225,12 @@ const findTokenInSnapshot = (snapshot, name) => {
 };
 
 // Live token detail for a real Solana address not in the snapshot.
-// Chart is minute OHLCV first (see getPoolOhlcvWithFallback in
-// coingecko.js): a token launched minutes ago has only 1 daily
-// candle, which can never draw a chart, but it has many 1- and
-// 5-minute candles. ohlcvLabel / ohlcvCaption say which timeframe
-// the chart actually came from, so the chart caption is honest.
+// No chart any more: the chart was scrapped, so no candle data is
+// fetched. This only returns the token's live price / FDV /
+// liquidity / image.
 const getLiveTokenDetail = async (address) => {
   const token = await client.getToken(address);
   const topPool = token.topPools?.[0];
-  const chart = topPool?.poolAddress
-    ? await client.getPoolOhlcvWithFallback(topPool.poolAddress)
-    : { ohlcv: [], label: "", caption: "" };
   return {
     token: token.symbol || token.name,
     tokenName: token.name,
@@ -250,23 +245,17 @@ const getLiveTokenDetail = async (address) => {
     launchpad: topPool?.dexId ?? "other",
     launchpad_label: topPool?.dexName ?? "Other",
     securityFlags: token.securityFlags,
-    ohlcv: chart.ohlcv ?? [],
-    ohlcvLabel: chart.label ?? "",
-    ohlcvCaption: chart.caption ?? "",
     source: "live",
   };
 };
 
-// Enrich a snapshot token (bonding / rug row) with its OHLCV chart data.
-// Snapshot rows carry tokenAddress + poolAddress but no ohlcv, so a
-// chart could never be drawn from the snapshot alone. This does one
-// live lookup by token address and merges only the chart (plus fresh
-// price / FDV / liquidity when the lookup returns them). On any
-// failure it returns the original token unchanged, never throws, so
-// Token Detail still shows the snapshot numbers with
-// "Price chart: not available yet." instead of breaking.
+// Enrich a snapshot token (bonding / rug row) with fresh live
+// price / FDV / liquidity / image from a lookup by token address.
+// No candle data: there is no chart any more. On any failure it
+// returns the original token unchanged, never throws, so Token
+// Detail still shows the snapshot numbers instead of breaking.
 const looksLikeAddress = (value) => /^[A-Za-z0-9]{32,44}$/.test(String(value ?? ""));
-const enrichTokenWithOhlcv = async (token) => {
+const enrichTokenWithLiveData = async (token) => {
   if (!token || !looksLikeAddress(token.tokenAddress)) return token;
   try {
     const live = await getLiveTokenDetail(token.tokenAddress);
@@ -279,13 +268,10 @@ const enrichTokenWithOhlcv = async (token) => {
       // Keep the snapshot's tagged narrative / launchpad: the live
       // lookup returns narrative "Other" and the top pool's dex,
       // which would overwrite the tagged values.
-      ohlcv: Array.isArray(live.ohlcv) ? live.ohlcv : [],
-      ...(live.ohlcvLabel ? { ohlcvLabel: live.ohlcvLabel } : {}),
-      ...(live.ohlcvCaption ? { ohlcvCaption: live.ohlcvCaption } : {}),
     };
   } catch (err) {
     return token;
   }
 };
 
-module.exports = { buildEmptySnapshot, buildLiveSnapshot, getSnapshot, findTokenInSnapshot, getLiveTokenDetail, enrichTokenWithOhlcv };
+module.exports = { buildEmptySnapshot, buildLiveSnapshot, getSnapshot, findTokenInSnapshot, getLiveTokenDetail, enrichTokenWithLiveData };

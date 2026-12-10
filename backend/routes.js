@@ -4,9 +4,9 @@
 // GET /api/snapshot -> live snapshot when fresh, cached snapshot when
 //   still fresh, last good live snapshot, or an empty error snapshot when live fails.
 // GET /api/token/:address -> one token from the snapshot, enriched
-//   with its OHLCV chart data when possible, or a live CoinGecko
-//   lookup for a real Solana address, or 404.
-const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail, enrichTokenWithOhlcv } = require("./snapshot");
+//   with fresh live price / FDV / liquidity when possible, or a live
+//   CoinGecko lookup for a real Solana address, or 404.
+const { getSnapshot, findTokenInSnapshot, getLiveTokenDetail, enrichTokenWithLiveData } = require("./snapshot");
 
 const sendJson = (res, status, obj) => {
   const body = JSON.stringify(obj);
@@ -51,9 +51,9 @@ const handleApi = async (req, res, cache) => {
       const snapshot = await getSnapshot(cache);
       const token = findTokenInSnapshot(snapshot, name);
       if (token) {
-        // Snapshot rows have no ohlcv, so enrich with the chart data
-        // when possible; on failure the snapshot row is returned as-is.
-        sendJson(res, 200, await enrichTokenWithOhlcv(token));
+        // Enrich with fresh live numbers when possible; on failure
+        // the snapshot row is returned as-is.
+        sendJson(res, 200, await enrichTokenWithLiveData(token));
         return true;
       }
       if (looksLikeAddress(name)) {

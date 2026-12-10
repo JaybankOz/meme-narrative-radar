@@ -204,21 +204,6 @@
     btn.setAttribute("aria-pressed", "true");
   };
 
-  const renderDetailChart = (row) => {
-    const chart = $("#detail-chart");
-    if (!chart) return;
-    const svg = window.MNR.render.priceChart(row?.ohlcv, row?.ohlcvLabel || "daily candles");
-    if (svg) {
-      // Caption says which timeframe the chart actually came from,
-      // e.g. "5-minute chart, last 8 hours", so a user can see
-      // where the chart comes from. ohlcvCaption is one of our own
-      // constants from the backend, never user input.
-      chart.innerHTML = svg + (row?.ohlcvCaption ? `<p class="chart-caption">${row.ohlcvCaption}</p>` : "");
-    } else {
-      chart.textContent = "Price chart: not available yet.";
-    }
-  };
-
   const fillDetail = (row, name) => {
     const detailToken = $("#detail-token");
     detailToken.textContent = `Token: ${row.token}`;
@@ -253,7 +238,6 @@
     $("#detail-body").innerHTML = `<tr><td>${window.MNR.format.fmtPrice(row.price)}</td><td>` +
       `${window.MNR.format.fmtUsd(row.fdv)}</td><td>${window.MNR.format.fmtUsd(row.liquidity)}</td>` +
       `<td>${(row.securityFlags ?? ["No security data available yet"]).join("; ")}</td></tr>`;
-    renderDetailChart(row);
   };
 
   // Find a top gainer / top loser token (Narrative / Launchpad boards)
@@ -334,22 +318,11 @@
     const detail = $("#token-detail");
     detail.hidden = false;
     detail.scrollIntoView({ behavior: "smooth", block: "start" });
-    // Snapshot rows have no ohlcv, so show their numbers at once and
-    // then fetch the chart by token address. The /api/token endpoint
-    // enriches a snapshot token with its OHLCV; on failure the
-    // snapshot numbers stay and the chart says not available yet.
+    // Snapshot rows already carry the live numbers (the snapshot
+    // refreshes every 60 seconds), so show them at once. No chart:
+    // Token Detail has no chart any more, so no extra fetch is needed.
     if (t) {
       fillDetail(t, name);
-      if (/^[A-Za-z0-9]{32,44}$/.test(t.tokenAddress ?? "") && window.location.protocol !== "file:") {
-        const chart = $("#detail-chart");
-        if (chart) chart.textContent = "Loading price chart…";
-        const enriched = await fetch(`/api/token/${encodeURIComponent(t.tokenAddress)}`)
-          .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        // Keep the snapshot numbers / narrative / launchpad (already
-        // tagged); only add the chart data from the live lookup.
-        if (enriched?.ohlcv?.length) fillDetail({ ...t, ohlcv: enriched.ohlcv, ohlcvLabel: enriched.ohlcvLabel, ohlcvCaption: enriched.ohlcvCaption }, name);
-        else renderDetailChart(t);
-      }
       return;
     }
     // Token not in the snapshot: ask the API by address (or symbol,
@@ -371,8 +344,6 @@
       const ageEl = $("#detail-age");
       if (ageEl) ageEl.textContent = "Age: none yet";
       $("#detail-body").innerHTML = `<tr><td colspan="4">No data for this token yet.</td></tr>`;
-      const chart = $("#detail-chart");
-      if (chart) chart.textContent = "Price chart: not available yet.";
       return;
     }
     fillDetail(live, name);

@@ -692,48 +692,42 @@ td:first-child {
   font-size: 0.8rem;
 }
 
-/* Token Detail: CA / info on the left, chart on the right, in a
-   row to save space. The chart lives only in its right-hand
-   column, so it is smaller, not full width. Stacks to one
-   column on narrow screens. */
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 1rem;
-  align-items: start;
+/* Token Detail: a clean centred card. No chart any more: the
+   chart was scrapped because its data was not a live traded
+   token statistic chart. The card holds token, CA, links,
+   narrative, launchpad, age and the price table, centred on
+   the page at most 40rem wide. */
+.detail-card {
+  max-width: 40rem;
+  margin-inline: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-soft);
+  padding: 1rem 1.25rem 1.25rem;
 }
 
-.detail-info {
-  min-width: 0;
-}
-
-.detail-chart-col {
-  min-width: 0;
-}
-
-/* Token Detail candlestick chart (inline SVG from real CoinGecko
-   OHLCV open / high / low / close) */
-#detail-chart {
-  color: var(--muted);
-}
-
-.chart-caption {
-  font-size: 0.8rem;
+.detail-card #detail-token {
+  font-size: 1.25rem;
+  font-weight: 700;
   text-align: center;
-  margin: 0.3rem 0 0;
 }
 
-.price-chart-svg {
-  width: 100%;
-  height: auto;
-  max-height: 220px;
-  display: block;
+.detail-card #detail-token .token-img {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
 }
 
-@media (max-width: 40rem) {
-  .detail-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.detail-card #detail-links {
+  text-align: center;
+}
+
+.detail-card #detail-narrative,
+.detail-card #detail-launchpad,
+.detail-card #detail-age {
+  text-align: left;
+  margin: 0.35rem 0;
 }
 
 /* Token Detail: CA and links stand out in blue. */

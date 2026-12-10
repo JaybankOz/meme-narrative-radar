@@ -145,6 +145,8 @@ check("Bonding progress cell does not wrap (bonding-progress class)",
 // th and td vertically centred with the same line-height, sort
 // buttons are centred flex rows, token image + name are centred.
 const css = fs.readFileSync(path.join(__dirname, "..", "css/styles.css"), "utf8");
+const renderJs = fs.readFileSync(path.join(__dirname, "..", "js/render.js"), "utf8");
+const appJsTop = fs.readFileSync(path.join(__dirname, "..", "js/app.js"), "utf8");
 check("CSS: th and td are vertical-align middle with line-height 1.4",
   /th,\s*td\s*{[^}]*vertical-align:\s*middle[^}]*line-height:\s*1\.4/s.test(css));
 check("CSS: .sort-btn is inline-flex with align-items center and a gap",
@@ -210,14 +212,17 @@ check("CSS: the six section headings are centered with no left bar",
 check("Token Detail placeholder sentence is gone, section is hidden until a token is selected",
   !indexHtml.includes("Select a token from any board to see its detail here.") &&
   indexHtml.includes('<section id="token-detail" hidden>'));
-check("Token Detail layout is a row: CA info left, chart right, in a .detail-layout grid",
-  indexHtml.includes('class="detail-layout"') &&
-  indexHtml.includes('class="detail-info"') &&
-  indexHtml.includes('class="detail-chart-col"') &&
-  /\.detail-layout\s*{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 3fr\)/s.test(css) &&
-  /@media \(max-width: 40rem\)\s*{[^}]*\.detail-layout\s*{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s.test(css));
-check("Token Detail chart is smaller: SVG max-height 220px",
-  /\.price-chart-svg\s*{[^}]*max-height:\s*220px/s.test(css));
+check("Token Detail is a centred card, no chart: no chart column, no chart SVG, no Latest close text",
+  indexHtml.includes('class="detail-card"') &&
+  !indexHtml.includes('class="detail-chart-col"') &&
+  !indexHtml.includes('id="detail-chart"') &&
+  !indexHtml.includes("Latest close") &&
+  !indexHtml.includes("detail-layout") &&
+  /\.detail-card\s*{[^}]*max-width:\s*40rem[^}]*margin-inline:\s*auto/s.test(css));
+check("No chart code anywhere: no priceChart, no candle data, no chart caption in JS/HTML/CSS",
+  !renderJs.includes("priceChart") && !appJsTop.includes("priceChart") &&
+  !renderJs.toLowerCase().includes("ohlcv") && !appJsTop.toLowerCase().includes("ohlcv") &&
+  !indexHtml.includes("chart-caption") && !css.includes("price-chart-svg"));
 check("CSS: .section-note is small and centered",
   /\.section-note\s*{[^}]*font-size:\s*0\.8rem[^}]*text-align:\s*center/s.test(css));
 check("CSS: Bonding pagination at the bottom is smaller",

@@ -185,75 +185,6 @@
       .join("");
   };
 
-  // Price chart: a real candlestick chart from OHLCV data.
-  // ohlcv rows are [timestamp, open, high, low, close, volume] with
-  // the timestamp in seconds. Each candle is drawn from its real
-  // open / high / low / close: a wick from low to high and a body
-  // from open to close, green when close >= open, red when
-  // close < open. Returns "" when there are fewer than 2 valid
-  // candles, so the caller shows "not available yet" instead of a
-  // fake chart. No external chart library, no invented points.
-  // label says which timeframe the candles are, e.g. "5-minute
-  // candles" or "1-minute candles" (minute OHLCV, for tokens
-  // launched minutes ago that have only 1 daily candle), and
-  // defaults to "daily candles" for older callers / tests.
-  const priceChart = (ohlcv, label = "daily candles") => {
-    const candles = (ohlcv ?? [])
-      .map((row) => {
-        if (!Array.isArray(row) || row.length < 5) return null;
-        const ts = Number(row[0]);
-        const open = Number(row[1]);
-        const high = Number(row[2]);
-        const low = Number(row[3]);
-        const close = Number(row[4]);
-        if (![ts, open, high, low, close].every(Number.isFinite)) return null;
-        return { ts: ts < 1e12 ? ts * 1000 : ts, open, high, low, close };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.ts - b.ts);
-    if (candles.length < 2) return "";
-    const width = 560;
-    const height = 200;
-    const padX = 8;
-    const padTop = 14;
-    const padBottom = 26;
-    const min = Math.min(...candles.map((c) => c.low));
-    const max = Math.max(...candles.map((c) => c.high));
-    const span = max - min || Math.abs(max) || 1;
-    const slot = (width - padX * 2) / candles.length;
-    const bodyW = Math.max(2, Math.min(18, slot * 0.6));
-    const x = (i) => padX + slot * (i + 0.5);
-    const y = (v) => padTop + ((max - v) / span) * (height - padTop - padBottom);
-    // Minute / hourly charts span hours, so the first / last labels
-    // show the time as well as the date; daily charts show the date.
-    const showTime = /minute|hourly/.test(label);
-    const fmtDate = (ts) => new Date(ts).toLocaleDateString("en-US", {
-      month: "short", day: "numeric",
-      ...(showTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-    });
-    const first = fmtDate(candles[0].ts);
-    const last = fmtDate(candles[candles.length - 1].ts);
-    const latest = F.fmtPrice(candles[candles.length - 1].close);
-    const body = candles.map((c, i) => {
-      const up = c.close >= c.open;
-      const color = up ? "#176b3a" : "#a52b2b";
-      const cx = x(i);
-      const top = Math.min(y(c.open), y(c.close));
-      const h = Math.max(1, Math.abs(y(c.close) - y(c.open)));
-      return `<line x1="${cx.toFixed(1)}" y1="${y(c.high).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y(c.low).toFixed(1)}" stroke="${color}" stroke-width="1" />` +
-        `<rect class="candle" x="${(cx - bodyW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${h.toFixed(1)}" fill="${color}" />`;
-    }).join("");
-    const lastC = candles[candles.length - 1];
-    const lastColor = lastC.close >= lastC.open ? "#176b3a" : "#a52b2b";
-    return `<svg class="price-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Candlestick chart, ${candles.length} ${label}, latest close ${latest}">` +
-      body +
-      `<circle cx="${x(candles.length - 1).toFixed(1)}" cy="${y(lastC.close).toFixed(1)}" r="3.5" fill="${lastColor}" />` +
-      `<text x="${padX}" y="${height - 8}" font-size="12" fill="currentColor">${first}</text>` +
-      `<text x="${width - padX}" y="${height - 8}" font-size="12" text-anchor="end" fill="currentColor">${last}</text>` +
-      `<text x="${padX}" y="12" font-size="12" fill="currentColor">Latest close ${latest} (${candles.length} ${label})</text>` +
-      `</svg>`;
-  };
-
   window.MNR.render = {
     narratives: renderNarratives,
     bonding: renderBonding,
@@ -262,6 +193,5 @@
     launchpads: renderLaunchpads,
     rugs: renderRugs,
     tokenCell,
-    priceChart,
   };
 })();

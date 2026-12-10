@@ -28,8 +28,7 @@ Endpoints actually used (backend/coingecko.js is the only file that calls CoinGe
 - `GET /onchain/networks/solana/trending_pools?include=base_token,quote_token,dex` — trending pools, the main snapshot source.
 - `GET /onchain/networks/solana/dexes/{pump-fun,raydium-launchlab,letsbonk-fun}/pools?include=base_token,dex` — pools per launchpad, pages 1 to 3 each.
 - `GET /onchain/networks/solana/new_pools?include=base_token,dex` — newest pools for the 7-day cohort, pages 1 to 2. Needs a key, skipped without one.
-- `GET /onchain/networks/solana/tokens/{address}?include=top_pools` — token info for Token Detail. No holder data is returned by this endpoint, and no holder call is built.
-- `GET /onchain/networks/solana/pools/{pool}/ohlcv/day?aggregate=1&limit=30` — daily candles for Token Detail.
+- `GET /onchain/networks/solana/tokens/{address}?include=top_pools` — token info for Token Detail. No holder data is returned by this endpoint, and no holder call is built. No candle / OHLCV endpoint is used: the Token Detail chart was scrapped, so no chart data is fetched.
 
 Base URL is https://api.coingecko.com/api/v3/onchain with header x-cg-demo-api-key for a demo / Analyst key, or https://pro-api.coingecko.com/api/v3/onchain with header x-cg-pro-api-key when COINGECKO_API_TIER=pro. The key is read only from the COINGECKO_API_KEY environment variable, never logged, and never sent to the browser.
 
